@@ -210,6 +210,36 @@ La couche IGN par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`),
 photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par exemple `HR.ORTHOIMAGERY.ORTHOPHOTOS`
 (dernière ortho disponible). Le modèle n'a été testé que sur la BD ORTHO 2024 de Charente-Maritime.
 
+### Cas A, en une commande : plusieurs communes, un EPCI ou un département
+
+`lancer_territoire.ps1` enchaîne tout le cas A, commune par commune : voirie BD TOPO, ortho IGN, puis détection.
+La détection d'une commune n'est lancée que si son ortho est complète. Les blocs en échec sont redemandés
+automatiquement (3 lancements au plus), et une commune en échec n'arrête pas les autres.
+
+```powershell
+# D'abord, compter ce qu'il faudrait télécharger (la voirie est téléchargée, l'ortho seulement comptée)
+.\lancer_territoire.ps1 -Epci 241700699 -Estimer
+
+# Puis tout lancer (exemple : CC du Bassin de Marennes, 6 communes)
+.\lancer_territoire.ps1 -Epci 241700699
+```
+
+Le territoire se donne d'une de ces trois façons : `-Communes "17219,17058"` (codes INSEE),
+`-Epci 241700699` (code SIREN de l'intercommunalité, 9 chiffres) ou `-Departement 17`.
+
+Résultats dans `sorties_territoire\<territoire>\` : un `detections_<code INSEE>.gpkg` par commune (le même fichier
+que l'étape 2 ci-dessus, à contrôler puis à dessiner de la même façon), et `suivi_territoire.csv` (statut et nombre
+de détections par commune). En cas de coupure, relancer **la même commande** : les communes déjà faites sont sautées.
+
+Options : `-Modele`, `-Seuil` (0,35 par défaut), `-SansOsm`, et `-SupprimerOrtho` pour effacer l'ortho de chaque commune
+après sa détection (place disque).
+
+La voirie seule se récupère avec `lancer_voirie.ps1` (mêmes options de territoire ; `-Fusion` écrit en plus un fichier
+unique). Elle est rangée dans `voirie\bdtopo\voirie_<code INSEE>.gpkg`. Par défaut : les routes revêtues en service de la
+BD TOPO (natures « Route à 1 chaussée », « Route à 2 chaussées », « Rond-point », « Bretelle », « Type autoroutier »)
+qui touchent la commune, à 50 m près. `-Natures tout` garde aussi chemins et sentiers.
+Pour la Charente-Maritime entière (462 communes, 189 368 tronçons), la voirie a pris environ 31 min [12].
+
 ### Cas B : avec votre propre ortho à 10 cm
 
 Il faut une ortho en GeoTIFF à 10 cm, en Lambert 93, et un export des tronçons de voirie de la commune en GeoPackage
@@ -368,3 +398,4 @@ Voir [CITATION.cff](CITATION.cff).
 9. Taille du fichier `ortho_oleron_ign2024_10cm.tif` produit le 16/12/2026 (373 Mo).
 10. Taille des fichiers de poids des 3 modèles (17/12/2026).
 11. Fiche système du poste de calcul du service (17/12/2026).
+12. Essai de `voirie_bdtopo.py` sur le département 17, 17/12/2026 (flux WFS de la Géoplateforme, couche [`BDTOPO_V3:troncon_de_route`](https://data.geopf.fr/wfs/ows?SERVICE=WFS&REQUEST=DescribeFeatureType&TYPENAMES=BDTOPO_V3:troncon_de_route)).

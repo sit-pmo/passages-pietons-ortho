@@ -1,6 +1,7 @@
 # Espace de travail créé par les lanceurs (régénérable, jamais versionné)
 sorties_yolo/
 sorties_ign/
+sorties_territoire/
 # Images et modèles : trop lourds pour le dépôt (modèles en pièces jointes de version)
 *.tif
 *.tiff
