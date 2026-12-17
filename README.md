@@ -49,6 +49,21 @@ Les `.onnx` s'utilisent aussi dans QGIS avec l'extension [Deepness](https://plug
 Lambert 93 (EPSG:2154). Dictionnaire des champs : [donnees/LISEZMOI.md](donnees/LISEZMOI.md).
 Les noms de couches suivent ceux de la chaîne : les fichiers se donnent tels quels à l'étape `Exporter`.
 
+## Prérequis matériel
+
+Ce qui a servi, mesuré sur un seul poste : une carte NVIDIA RTX 5060 Ti, sous Windows avec WSL (Ubuntu).
+Aucune configuration plus petite n'a été essayée : les valeurs ci-dessous ne sont pas des minimums.
+
+| | Détection et dessin | Entraînement |
+|---|---|---|
+| Carte graphique | NVIDIA avec CUDA conseillée. Sur processeur seul : non testé | NVIDIA avec CUDA. Mémoire vidéo : ❓ à préciser |
+| Réglages | images de 448 px | lot de 32 images de 448 px, précision mixte (AMP), vignettes gardées en mémoire vive (`cache=ram`) [5] |
+| Durée mesurée | environ 2 min pour trouver les passages d'une commune [6] | 100 époques : 12,6 min (`oleron_c`), 18,7 min (`ign20_c`), 26,2 min (`oleron_seg4`) [7] |
+| Disque | ortho IGN agrandie à 10 cm, le long de la voirie : 0,35 Go pour Marennes-Hiers-Brouage [8], 0,37 Go pour les 8 communes d'Oléron autour des contrôles [9] | jeux d'entraînement régénérés dans `sorties_yolo\` |
+
+Les poids des modèles font 19 à 21 Mo (`.pt`) et 38 Mo (`.onnx`) [10].
+Sans carte graphique, on peut réduire la zone avec `-Centre "x,y" -Rayon 150` pour un essai sur un quartier.
+
 ## Installer et lancer
 
 Postes Windows : tout se lance dans PowerShell, le calcul tourne dans
@@ -126,3 +141,9 @@ Voir [CITATION.cff](CITATION.cff).
 3. Contrôles visuels du bassin de Marennes, 16-17/12/2026 : lots `yolo_20261216_*` de
    `donnees/etiquettes_detection.gpkg` ; dessin : rectangles du bassin dans `donnees/passages_dessines.gpkg`.
 4. Comptage des fichiers de `donnees/` (script de préparation du 17/12/2026).
+5. [`args.yaml`](modeles/oleron_c/args.yaml) de chaque entraînement (`batch`, `imgsz`, `amp`, `cache`) et appel d'entraînement dans `yolo_passages.py`.
+6. Mesure du service, notée dans son mode d'emploi interne (décembre 2026).
+7. Colonne `time` de la dernière ligne de `results.csv` de chaque modèle.
+8. [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md) (essai du 14/12/2026).
+9. Taille du fichier `ortho_oleron_ign2024_10cm.tif` produit le 16/12/2026 (373 Mo).
+10. Taille des fichiers de poids des 3 modèles (17/12/2026).
