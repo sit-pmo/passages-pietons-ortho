@@ -147,23 +147,32 @@ Deux cas, selon l'image dont vous disposez.
 
 Rien à préparer : la chaîne télécharge elle-même l'ortho de l'IGN et la voirie de la
 [BD TOPO](https://geoservices.ign.fr/bdtopo) sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms).
-Il suffit du code INSEE de la commune. Exemple avec Marennes-Hiers-Brouage (17219) :
+Il suffit du **code INSEE** de la commune : 5 caractères, à ne pas confondre avec le code postal
+(il figure par exemple sur la fiche Wikipédia de la commune).
+
+**Les commandes ci-dessous prennent Marennes-Hiers-Brouage (`17219`) comme exemple.** La première ligne range le code
+dans une variable `$insee` : changez seulement cette ligne, et toutes les commandes suivantes utiliseront votre commune.
+Gardez la même fenêtre PowerShell du début à la fin (la variable est perdue si on la ferme ; il suffit alors de relancer la première ligne).
 
 ```powershell
+# 0. Votre code INSEE (17219 = Marennes-Hiers-Brouage, à remplacer)
+$insee = "17219"
+
 # 1. Télécharger l'ortho le long des routes et l'agrandir à 10 cm (environ 15 min pour une commune ;
 #    en cas de coupure, relancer la même commande : le travail fait est gardé)
-.\lancer_ortho_ign.ps1 -Commune 17219
+.\lancer_ortho_ign.ps1 -Commune $insee
 
 # 2. Trouver les passages (quelques minutes)
-.\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-ign20cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif" -Voirie "sorties_ign\voirie_17219.gpkg" -Seuil 0.35
+.\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-ign20cm-v1.pt" -Ortho "sorties_ign\ortho_${insee}_10cm.tif" -Voirie "sorties_ign\voirie_${insee}.gpkg" -Seuil 0.35
 
 # 3. Contrôler dans QGIS : voir la partie 6
 
 # 4. Dessiner les passages contrôlés
-.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif"
+.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\ortho_${insee}_10cm.tif"
 ```
 
-À l'étape 4, remplacer `yolo_AAAAMMJJ_HHMMSS.gpkg` par le nom du fichier produit à l'étape 2.
+À l'étape 4, remplacer `yolo_AAAAMMJJ_HHMMSS.gpkg` par le nom du fichier produit à l'étape 2
+(il est affiché à la fin de l'étape 2, ligne « Résultats : », et rangé dans `sorties_yolo\detections\`).
 
 Options utiles de `lancer_ortho_ign.ps1` : `-Estimer` (compte ce qu'il faudrait télécharger, sans rien télécharger),
 `-Voirie "ma_voirie.gpkg"` (votre propre voirie), `-Emprise "xmin,ymin,xmax,ymax"` (essai sur un quartier, en Lambert 93).
