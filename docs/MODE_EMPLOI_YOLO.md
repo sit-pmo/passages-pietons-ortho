@@ -10,7 +10,7 @@ Fichiers nécessaires dans le dossier : `yolo_passages.py`, `detect_passages_lan
 
 Pour l'usage courant (nouvelle commune avec les modèles fournis), suivre `README.md`.
 Ce document détaille toutes les étapes, y compris celles qui ont servi à fabriquer les modèles
-(les noms `pologne_seul`, `oleron_v1`, `oleron_seg`… sont des exemples d'entraînement).
+(les noms `osm_yolo_seul`, `oleron_v1`, `oleron_seg`… sont des exemples d'entraînement).
 Modèles retenus : `modeles\oleron_c` (détection) et `modeles\oleron_seg4` (dessin).
 Détections contrôlées : dans `etiquettes\` ; rectangles corrigés : dans `resultats_oleron\passages\`.
 
@@ -26,11 +26,11 @@ Le jeu osm-yolo-crossings (dépôt `zaczero/osm-yolo-crossings`, licence AGPL-3.
 aériennes (~11 cm/px) et 1 363 passages dessinés. On s'en sert pour un premier modèle.
 
 ```powershell
-.\lancer_yolo.ps1 -Etape Pologne
+.\lancer_yolo.ps1 -Etape OsmYolo
 .\lancer_yolo.ps1 -Etape Exporter
-.\lancer_yolo.ps1 -Etape Entrainer -Nom pologne_seul
-.\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\pologne_seul\weights\best.pt" -Centre "359458.3,6559069.6"
-.\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\pologne_seul\weights\best.pt"
+.\lancer_yolo.ps1 -Etape Entrainer -Nom osm_yolo_seul
+.\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\osm_yolo_seul\weights\best.pt" -Centre "359458.3,6559069.6"
+.\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\osm_yolo_seul\weights\best.pt"
 ```
 
 Résultat : `sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg` (couche `detections`, champ `confiance`).
@@ -67,7 +67,7 @@ Objectif : 100 à 150 passages validés. Ajouter aussi quelques zones à la main
 
 ```powershell
 .\lancer_yolo.ps1 -Etape Exporter
-.\lancer_yolo.ps1 -Etape Entrainer -Nom oleron_v1 -Depart "sorties_yolo\entrainements\pologne_seul\weights\best.pt"
+.\lancer_yolo.ps1 -Etape Entrainer -Nom oleron_v1 -Depart "sorties_yolo\entrainements\osm_yolo_seul\weights\best.pt"
 .\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\oleron_v1\weights\best.pt"
 ```
 
@@ -79,7 +79,7 @@ peut servir directement de jeu d'Oléron : chaque `passage` donne une étiquette
 
 ```powershell
 .\lancer_yolo.ps1 -Etape Exporter -Controles "etiquettes\yolo_20261209_180518.gpkg"
-.\lancer_yolo.ps1 -Etape Entrainer -Nom oleron_stdenis -Depart "sorties_yolo\entrainements\pologne_seul\weights\best.pt"
+.\lancer_yolo.ps1 -Etape Entrainer -Nom oleron_stdenis -Depart "sorties_yolo\entrainements\osm_yolo_seul\weights\best.pt"
 ```
 
 Plusieurs fichiers contrôlés peuvent être donnés ensemble, séparés par des virgules. Une couche de
@@ -167,12 +167,12 @@ les vrais passages trouvés, les passages ratés et les fausses détections, par
 
 But : un modèle qui dessine directement le passage, bandes à l'ombre ou usées comprises,
 à la place de SAM. Il apprend sur les polygones du jeu osm-yolo-crossings et sur les rectangles d'Oléron
-corrigés à la main. Les jeux de segmentation sont à part (`jeu_pologne_seg`, `jeu_seg`).
+corrigés à la main. Les jeux de segmentation sont à part (`jeu_osm_yolo_seg`, `jeu_seg`).
 
 1. Jeu osm-yolo-crossings en polygones (une fois) :
 
 ```powershell
-.\lancer_yolo.ps1 -Etape Pologne -Seg
+.\lancer_yolo.ps1 -Etape OsmYolo -Seg
 ```
 
 2. Étiquettes d'Oléron : ouvrir dans QGIS un fichier `..._peinture.gpkg` (étape Resserrer), couche

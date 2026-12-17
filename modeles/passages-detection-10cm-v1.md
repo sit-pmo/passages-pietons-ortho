@@ -55,7 +55,7 @@ Rappel : dans le sud, 15 passages ratés ont été ajoutés à la main, soit un 
 ## Sources
 
 1. [`args.yaml`](passages-detection-10cm-v1/args.yaml) de l'entraînement.
-2. Comptage du dépôt osm-yolo-crossings, partie `dataset/YOLO` (étape `Pologne` de la chaîne).
+2. Comptage du dépôt osm-yolo-crossings, partie `dataset/YOLO` (étape `OsmYolo` de la chaîne).
 3. Commande d'export notée dans [docs/MODE_EMPLOI_YOLO.md](../docs/MODE_EMPLOI_YOLO.md) (modèle C).
 4. [`results.csv`](passages-detection-10cm-v1/results.csv), époque 98 (meilleure « fitness » Ultralytics).
 5. Notes de projet du 10-11/12/2026 (bilans de contrôle de La Brée et de Saint-Pierre).

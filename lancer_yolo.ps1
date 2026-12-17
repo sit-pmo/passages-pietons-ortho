@@ -5,7 +5,8 @@
 .DESCRIPTION
     Étapes, dans l'ordre :
       Installer   ajoute ultralytics, onnx et onnxruntime à l'environnement WSL (~/venv-passages)
-      Pologne     télécharge le jeu osm-yolo-crossings (partie YOLO seulement) et le convertit
+      OsmYolo     télécharge le jeu osm-yolo-crossings (partie YOLO seulement) et le convertit
+                  (ancien nom accepté : Pologne)
       Preparer    crée annotation.gpkg depuis les passages OSM, à corriger dans QGIS
       Exporter    découpe les vignettes des zones validées et assemble le jeu d'entraînement
       Entrainer   entraîne YOLO11 et exporte le modèle ONNX pour Deepness
@@ -19,14 +20,14 @@
 
 .EXAMPLE
     .\lancer_yolo.ps1 -Etape Installer
-    .\lancer_yolo.ps1 -Etape Pologne
+    .\lancer_yolo.ps1 -Etape OsmYolo
     .\lancer_yolo.ps1 -Etape Exporter                        # jeu osm-yolo-crossings seul tant qu'aucune zone n'est validée
-    .\lancer_yolo.ps1 -Etape Entrainer -Nom pologne_seul
-    .\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\pologne_seul\weights\best.pt" -Centre "359458.3,6559069.6"
+    .\lancer_yolo.ps1 -Etape Entrainer -Nom osm_yolo_seul
+    .\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\osm_yolo_seul\weights\best.pt" -Centre "359458.3,6559069.6"
     .\lancer_yolo.ps1 -Etape Preparer
     # ... annotation dans QGIS ...
     .\lancer_yolo.ps1 -Etape Exporter
-    .\lancer_yolo.ps1 -Etape Entrainer -Nom oleron_v1 -Depart "sorties_yolo\entrainements\pologne_seul\weights\best.pt"
+    .\lancer_yolo.ps1 -Etape Entrainer -Nom oleron_v1 -Depart "sorties_yolo\entrainements\osm_yolo_seul\weights\best.pt"
     .\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_20261209_180518.gpkg"
     .\lancer_yolo.ps1 -Etape Resserrer -FichierContours "sorties_yolo\contours\contours_20261210_163932_fusion.gpkg"
 #>
@@ -34,7 +35,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Installer", "Pologne", "Preparer", "Exporter", "Entrainer", "Detecter", "Contours", "Fusionner", "Resserrer", "Extraits", "Comparer", "Bilan")]
+    [ValidateSet("Installer", "OsmYolo", "Pologne", "Preparer", "Exporter", "Entrainer", "Detecter", "Contours", "Fusionner", "Resserrer", "Extraits", "Comparer", "Bilan")]
     [string]$Etape,
     # Ortho à 10 cm en Lambert 93 (GeoTIFF ou COG). Obligatoire pour les étapes qui lisent l'image.
     [string]$Ortho = "",
@@ -72,7 +73,7 @@ param(
     [switch]$Tout,
     # Ne pas interroger OSM
     [switch]$SansOsm,
-    # Segmentation (YOLO-seg) : Pologne/Exporter/Entrainer en mode polygones (dossiers *_seg séparés)
+    # Segmentation (YOLO-seg) : OsmYolo/Exporter/Entrainer en mode polygones (dossiers *_seg séparés)
     [switch]$Seg,
     # Exporter -Seg : rectangles corrigés dans QGIS (fichiers ..._peinture.gpkg, séparés par des virgules)
     [string]$Polygones = "",
@@ -114,14 +115,20 @@ if ($Etape -in @("Preparer", "Exporter", "Detecter", "Contours", "Resserrer", "E
 $orthoW     = if ($Ortho) { Convert-VersWsl $Ortho } else { "" }
 $annotation = "$dossier/annotation.gpkg"
 $depotPl    = "$dossier/sorties_yolo/osm-yolo-crossings"
-$jeuPl      = "$dossier/sorties_yolo/jeu_pologne"
+$jeuPl      = "$dossier/sorties_yolo/jeu_osm_yolo"
 $jeu        = "$dossier/sorties_yolo/jeu"
 if ($Seg) {
     # Jeux de segmentation à part : les jeux de détection (boîtes) restent intacts
-    $jeuPl = "$dossier/sorties_yolo/jeu_pologne_seg"
+    $jeuPl = "$dossier/sorties_yolo/jeu_osm_yolo_seg"
     $jeu   = "$dossier/sorties_yolo/jeu_seg"
     # Point de départ par défaut : YOLO11s-seg (téléchargé au 1er lancement)
     if ($Depart -eq "yolo11s.pt") { $Depart = "yolo11s-seg.pt" }
+}
+# Ancien nom des dossiers (jeu_pologne, jeu_pologne_seg) : repris s'il existe déjà et pas le nouveau
+$nomJeu = Split-Path $jeuPl -Leaf
+$ancienJeu = $nomJeu -replace "^jeu_osm_yolo", "jeu_pologne"
+if ((Test-Path (Join-Path $PSScriptRoot "sorties_yolo\$ancienJeu")) -and -not (Test-Path (Join-Path $PSScriptRoot "sorties_yolo\$nomJeu"))) {
+    $jeuPl = "$dossier/sorties_yolo/$ancienJeu"
 }
 $activer    = "source $Venv/bin/activate && cd '$dossier'"
 
@@ -135,9 +142,9 @@ switch ($Etape) {
         # ultralytics (YOLO11, licence AGPL-3.0), onnx + onnxslim pour l'export, onnxruntime pour le vérifier
         Invoke-Wsl "source $Venv/bin/activate && python -m pip install ultralytics onnx onnxslim onnxruntime && python -c 'import ultralytics; print(ultralytics.__version__)'"
     }
-    "Pologne" {
+    { $_ -in "OsmYolo", "Pologne" } {
         # Clone partiel : seulement dataset/YOLO (140 Mo) et pas le jeu ATTRIB (1,2 Go)
-        $cmd = "set -e; if [ ! -d '$depotPl' ]; then git clone --depth 1 --filter=blob:none --sparse https://github.com/zaczero/osm-yolo-crossings '$depotPl' && cd '$depotPl' && git sparse-checkout set dataset/YOLO; fi; $activer && python '$script' pologne --depot '$depotPl' --sortie '$jeuPl'$(if ($Seg) {' --seg'})"
+        $cmd = "set -e; if [ ! -d '$depotPl' ]; then git clone --depth 1 --filter=blob:none --sparse https://github.com/zaczero/osm-yolo-crossings '$depotPl' && cd '$depotPl' && git sparse-checkout set dataset/YOLO; fi; $activer && python '$script' osm-yolo --depot '$depotPl' --sortie '$jeuPl'$(if ($Seg) {' --seg'})"
         Invoke-Wsl $cmd
     }
     "Preparer" {
@@ -146,11 +153,11 @@ switch ($Etape) {
         Invoke-Wsl "$activer && python '$script' $argsPy"
     }
     "Exporter" {
-        $argsPy = "exporter --ortho '$orthoW' --annotation '$annotation' --sortie '$jeu' --pologne '$jeuPl'"
+        $argsPy = "exporter --ortho '$orthoW' --annotation '$annotation' --sortie '$jeu' --osm-yolo '$jeuPl'"
         if (-not (Test-Path (Join-Path $PSScriptRoot "annotation.gpkg"))) {
             # Pas encore d'annotation : on exporte le jeu osm-yolo-crossings seul (fichier d'annotation vide créé à la volée)
             Write-Host "Pas d'annotation.gpkg : jeu osm-yolo-crossings seul." -ForegroundColor Yellow
-            $argsPy = "exporter --ortho '$orthoW' --annotation '' --sortie '$jeu' --pologne '$jeuPl'"
+            $argsPy = "exporter --ortho '$orthoW' --annotation '' --sortie '$jeu' --osm-yolo '$jeuPl'"
         }
         if ($Controles) {
             # Un ou plusieurs fichiers contrôlés, séparés par des virgules

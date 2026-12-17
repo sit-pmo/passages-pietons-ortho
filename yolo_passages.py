@@ -4,9 +4,10 @@ Chaîne YOLO pour détecter les passages piétons sur l'ortho (10 cm, EPSG:2154)
 
 Étapes (une sous-commande chacune) :
 
-  pologne    Convertit le jeu osm-yolo-crossings (1 142 vignettes aériennes de 224 px,
+  osm-yolo   Convertit le jeu osm-yolo-crossings (1 142 vignettes aériennes de 224 px,
              environ 11 cm/px, 1 363 passages en polygones CVAT) au format YOLO.
              Dépôt : https://github.com/zaczero/osm-yolo-crossings (licence AGPL-3.0).
+             Ancien nom de la sous-commande, toujours accepté : pologne.
 
   preparer   Pré-annotation : récupère les passages OSM (highway=crossing) sur l'emprise de l'ortho
              et crée annotation.gpkg à corriger dans QGIS :
@@ -115,7 +116,7 @@ def preparer_dossiers(racine):
 # ---------------------------------------------------------------------------
 # 1. Jeu osm-yolo-crossings
 # ---------------------------------------------------------------------------
-def cmd_pologne(args):
+def cmd_osm_yolo(args):
     """Convertit les annotations CVAT (polygones) du dépôt osm-yolo-crossings en YOLO."""
     depot = Path(args.depot)
     sortie = Path(args.sortie)
@@ -334,9 +335,9 @@ def cmd_exporter(args):
     print(f"Oléron : {len(zones)} zones validées, {nb['train']} vignettes train, {nb['val']} val, "
           f"{nb_pass} passages, {nb_neg} vignettes sans passage")
 
-    # Ajout du jeu osm-yolo-crossings (déjà converti par la sous-commande pologne)
-    if args.pologne:
-        pl = Path(args.pologne)
+    # Ajout du jeu osm-yolo-crossings (déjà converti par la sous-commande osm-yolo)
+    if args.osm_yolo:
+        pl = Path(args.osm_yolo)
         n_pl = 0
         for jeu in ("train", "val"):
             for img in (pl / "images" / jeu).glob("*.png"):
@@ -1083,12 +1084,13 @@ def main():
     p = argparse.ArgumentParser(description="Chaîne YOLO passages piétons")
     sp = p.add_subparsers(dest="etape", required=True)
 
-    a = sp.add_parser("pologne", help="Convertir le jeu osm-yolo-crossings")
+    # « pologne » : ancien nom, gardé pour ne pas casser les commandes existantes
+    a = sp.add_parser("osm-yolo", aliases=["pologne"], help="Convertir le jeu osm-yolo-crossings")
     a.add_argument("--depot", required=True, help="Dossier du dépôt cloné osm-yolo-crossings")
     a.add_argument("--sortie", required=True, help="Dossier du jeu converti")
     a.add_argument("--part-validation", type=float, default=0.1)
     a.add_argument("--seg", action="store_true", help="Étiquettes polygones (YOLO-seg) au lieu de boîtes")
-    a.set_defaults(fonction=cmd_pologne)
+    a.set_defaults(fonction=cmd_osm_yolo)
 
     a = sp.add_parser("preparer", help="Pré-annotation depuis OSM")
     a.add_argument("--ortho", required=True)
@@ -1103,7 +1105,9 @@ def main():
     a.add_argument("--ortho", required=True)
     a.add_argument("--annotation", default="", help="annotation.gpkg corrigé (vide = jeu osm-yolo-crossings seul)")
     a.add_argument("--sortie", required=True, help="Dossier du jeu (régénéré)")
-    a.add_argument("--pologne", default=None, help="Dossier du jeu osm-yolo-crossings converti (option)")
+    # --pologne : ancien nom de l'option, toujours accepté
+    a.add_argument("--osm-yolo", "--pologne", dest="osm_yolo", default=None,
+                   help="Dossier du jeu osm-yolo-crossings converti (option)")
     a.add_argument("--controles", nargs="+", default=None,
                    help="Un ou plusieurs GeoPackage de détections contrôlées (champ controle : passage / faux / passage découpé)")
     a.add_argument("--recouvrement", type=float, default=0.5)

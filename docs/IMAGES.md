@@ -36,5 +36,5 @@ Pour la chaîne, il faut un GeoTIFF à 10 cm : télécharger le fichier, ou enre
 
 ## Jeu osm-yolo-crossings
 
-Téléchargé par la chaîne : `.\lancer_yolo.ps1 -Etape Pologne` (et `-Seg` pour les polygones).
+Téléchargé par la chaîne : `.\lancer_yolo.ps1 -Etape OsmYolo` (et `-Seg` pour les polygones).
 Source : [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings), AGPL-3.0.
