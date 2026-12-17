@@ -1,0 +1,81 @@
+# Publie une version (page Releases) avec les modèles en pièces jointes.
+#
+# Deux façons de la lancer :
+#   1. Onglet Actions > « Publier une version » > Run workflow : taper le numéro (ex. v1.2).
+#      La version est créée sur le dernier état de main.
+#   2. Pousser un tag v* (git tag v1.2 && git push origin v1.2).
+#
+# Les modèles (.pt, .onnx) ne sont pas dans le dépôt : ils sont recopiés depuis la version
+# indiquée dans MODELES (les mêmes fichiers tant qu'on ne ré-entraîne pas), puis leurs
+# empreintes SHA-256 sont comparées à celles de telecharger_modeles.ps1.
+# Texte de la version : notes_versions/<numéro>.md s'il existe (1re ligne « # Titre » = titre),
+# sinon la liste des changements générée par GitHub.
+name: Publier une version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numéro de la version (ex. v1.2)"
+        required: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # créer le tag et la version
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODELES: v1.0   # version d'où viennent les modèles ; à changer après un ré-entraînement
+      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier le numéro de version
+        run: |
+          # Forme attendue : v suivi de chiffres et de points (v1.2, v2.0.1)
+          echo "$VERSION" | grep -Eq '^v[0-9]+(\.[0-9]+)*$' || { echo "Numéro invalide : $VERSION"; exit 1; }
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La version $VERSION existe déjà."; exit 1
+          fi
+
+      - name: Récupérer les modèles (version MODELES)
+        run: |
+          mkdir -p modeles_version
+          gh release download "$MODELES" --repo "$GITHUB_REPOSITORY" --dir modeles_version \
+            --pattern '*.pt' --pattern '*.onnx'
+          cd modeles_version && sha256sum * | tee ../empreintes.txt
+
+      - name: Comparer les empreintes à telecharger_modeles.ps1
+        run: |
+          # Chaque empreinte calculée doit figurer dans telecharger_modeles.ps1, à côté du bon nom
+          ok=1
+          while read -r empreinte nom; do
+            if grep -F "\"$nom\"" telecharger_modeles.ps1 | grep -qiF "$empreinte"; then
+              echo "OK      $nom"
+            else
+              echo "ÉCART   $nom ($empreinte)"; ok=0
+            fi
+          done < empreintes.txt
+          [ "$ok" = 1 ] || { echo "Empreintes différentes de telecharger_modeles.ps1 : version non publiée."; exit 1; }
+
+      - name: Créer la version
+        run: |
+          notes="notes_versions/${VERSION}.md"
+          if [ -f "$notes" ]; then
+            titre=$(head -n 1 "$notes" | sed 's/^# *//')
+            tail -n +2 "$notes" > corps.md
+          else
+            titre="$VERSION"
+            : > corps.md
+          fi
+          # Empreintes en fin de texte, comme dans la v1.0
+          { echo; echo "Empreintes SHA-256 des modèles :"; echo '```'; cat empreintes.txt; echo '```'; } >> corps.md
+          options=(--notes-file corps.md)
+          [ -f "$notes" ] || options+=(--generate-notes)
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$titre" "${options[@]}" modeles_version/*
+          echo "Version publiée : https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION"
