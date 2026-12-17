@@ -2,6 +2,7 @@
 
 | | |
 |---|---|
+| À utiliser pour | Trouver les passages sur **votre propre ortho à 10 cm** (cas B du README). |
 | Rôle | Trouver les passages piétons peints (une boîte par passage) |
 | Architecture | [YOLO11s](https://docs.ultralytics.com/models/yolo11/) détection, 1 classe `passage_pieton` |
 | Fichiers (version publiée) | `passages-detection-10cm-v1.pt` (chaîne YOLO), `passages-detection-10cm-v1.onnx` (QGIS, [Deepness](https://plugins.qgis.org/plugins/deepness/)) |
@@ -12,7 +13,9 @@
 
 ## Entraînement
 
-- Départ : `yolo11s.pt` (poids COCO d'Ultralytics), pas d'affinage d'un modèle précédent [1].
+Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pour utiliser le modèle, passer directement aux scores.
+
+- Départ : `yolo11s.pt` (modèle généraliste d'Ultralytics, déjà entraîné sur des photos courantes), pas d'affinage d'un modèle précédent [1].
 - 100 époques, images de 448 px, lot de 32, graine 42, rotations jusqu'à 180°, retournements [1].
   Les vignettes sont de 224 px à 10 cm, agrandies 2 fois (soit 5 cm par pixel vu par le modèle).
 - Jeu :
@@ -26,6 +29,8 @@
 - Matériel : une carte NVIDIA RTX 5060 Ti.
 
 ## Scores
+
+Comment lire ces chiffres : la **précision** est la part des boîtes trouvées qui sont de vrais passages, le **rappel** la part des vrais passages trouvés, le **mAP** une note globale de 0 à 1 (voir le [Lexique](../README.md#lexique)). Les scores « sur le terrain » sont les plus parlants : ils comptent ce qu'une personne a vérifié à l'œil sur des communes que le modèle n'avait jamais vues.
 
 Validation interne, meilleure époque (98 sur 100), jeu mêlé Pologne et Oléron [4] :
 précision 0,905, rappel 0,872, mAP50 0,935, mAP50-95 0,718.

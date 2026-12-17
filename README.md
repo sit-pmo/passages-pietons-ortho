@@ -1,33 +1,54 @@
 # Passages piétons sur orthophoto (YOLO)
 
-Détection et dessin des passages piétons peints, à partir d'une orthophoto aérienne.
-Chaîne mise au point en décembre 2026 sur les 14 communes de Marennes-Oléron (Charente-Maritime) :
-8 communes d'Oléron sur une ortho à 10 cm, 6 communes du bassin de Marennes sur la
+Ce dépôt sert à **repérer automatiquement les passages piétons peints au sol** sur une photo aérienne
+(une « orthophoto »), puis à **dessiner chaque passage** sous forme de rectangle dans un GeoPackage
+qu'on ouvre dans [QGIS](https://qgis.org/).
+
+Il a été mis au point en décembre 2026 sur les 14 communes de Marennes-Oléron (Charente-Maritime) :
+8 communes d'Oléron sur une ortho à 10 cm, et 6 communes du bassin de Marennes sur la
 [BD ORTHO de l'IGN](https://geoservices.ign.fr/bdortho) à 20 cm.
 
-Ce dépôt contient :
+**Aucune connaissance en intelligence artificielle n'est nécessaire pour s'en servir.** Il faut savoir
+utiliser QGIS et lancer une commande dans PowerShell. Les mots techniques sont expliqués dans le [Lexique](#lexique).
 
-- les **scripts** de la chaîne (détection, dessin, entraînement, zones de stationnement 5 m) ;
-- les **étiquettes** contrôlées à la main (boîtes et rectangles), dans `donnees/` ;
-- les **fiches des 3 modèles**, dans `modeles/`. Les poids (`.pt`, `.onnx`) sont joints à la
-  [version publiée](../../releases), pas au dépôt.
+## Sommaire
 
-Les images ne sont pas fournies : voir [docs/IMAGES.md](docs/IMAGES.md) pour les reconstituer.
+1. [Comment ça marche](#1-comment-ça-marche)
+2. [Ce que contient le dépôt](#2-ce-que-contient-le-dépôt)
+3. [Matériel nécessaire](#3-matériel-nécessaire)
+4. [Installer (une fois par poste)](#4-installer-une-fois-par-poste)
+5. [Trouver les passages d'une commune](#5-trouver-les-passages-dune-commune)
+6. [Contrôler dans QGIS](#6-contrôler-dans-qgis)
+7. [Résultats obtenus et limites](#7-résultats-obtenus-et-limites)
+8. [Aller plus loin : réentraîner](#8-aller-plus-loin--réentraîner)
+9. [Licences et citation](#9-licences-et-citation)
+10. [Lexique](#lexique)
 
-## Résultats en bref
+## 1. Comment ça marche
 
-| Territoire | Ortho | Modèle | Détections justes (seuil 0,35) | Source |
-|---|---|---|---|---|
-| Sud d'Oléron (4 communes) | Oléron 14/09/2026, 10 cm | `passages-detection-10cm-v1` | 546 / 573 (95 %) | [1] |
-| Saint-Pierre-d'Oléron | Oléron 14/09/2026, 10 cm | `passages-detection-10cm-v1` | 340 / 358 (95 %) | [2] |
-| Bassin de Marennes (6 communes) | IGN 2024, 20 cm | `passages-detection-ign20cm-v1` | 282 / 359 (79 %) ; 226 / 245 (92 %) au-dessus de 0,5 | [3] |
+1. **Découper.** La chaîne prend l'ortho le long des routes (dans une bande de quelques mètres autour de
+   chaque tronçon de voirie) et la découpe en petits carrés d'image de 22,4 m de côté, les « vignettes ».
+2. **Trouver.** Un premier modèle regarde chaque vignette et entoure d'une boîte chaque passage piéton
+   qu'il croit voir, avec une note de confiance entre 0 et 1. Il a appris à reconnaître les passages à partir
+   de milliers d'exemples dessinés à la main.
+3. **Contrôler.** Une personne ouvre les boîtes dans QGIS et note pour chacune si c'est un vrai passage ou non.
+   Au-dessus d'une confiance de 0,75, presque tout est juste : le contrôle va vite.
+4. **Dessiner.** Un second modèle dessine le contour exact de chaque passage gardé. La chaîne en tire
+   un rectangle par passage, avec sa largeur et sa longueur en mètres.
 
-Dessin avec `passages-dessin-10cm-v1` : 430 rectangles sur 436 gardés tels quels au contrôle dans le sud d'Oléron [1],
-250 sur 253 sur le bassin de Marennes [3].
+Le résultat est un GeoPackage en Lambert 93 (EPSG:2154), à intégrer dans votre SIG.
+La chaîne compare aussi les détections aux passages déjà connus d'[OpenStreetMap](https://www.openstreetmap.org/).
 
-Les communes testées n'ont pas servi à l'entraînement du modèle utilisé. Le détail est dans les fiches.
+## 2. Ce que contient le dépôt
 
-## Les modèles
+- **Les scripts** de la chaîne, à la racine.
+- **Les fiches des 3 modèles**, dans `modeles/`. Les modèles eux-mêmes (fichiers `.pt` et `.onnx`) sont
+  à télécharger sur la page de la [version publiée](../../releases) : ils sont trop lourds pour le dépôt.
+- **Les étiquettes** : toutes les boîtes et tous les rectangles contrôlés à la main, dans `donnees/`.
+  Elles servent à réentraîner ou à évaluer un modèle.
+- Les images ne sont pas fournies (plusieurs Go) : [docs/IMAGES.md](docs/IMAGES.md) explique comment les retrouver.
+
+### Les modèles
 
 | Modèle | Rôle | Ortho attendue | Fiche |
 |---|---|---|---|
@@ -42,7 +63,7 @@ Les `.onnx` s'utilisent aussi dans QGIS avec l'extension [Deepness](https://plug
 Correspondance avec les noms de travail, utilisés dans `docs/` et dans les `args.yaml` :
 `passages-detection-10cm-v1` = `oleron_c`, `passages-detection-ign20cm-v1` = `ign20_c`, `passages-dessin-10cm-v1` = `oleron_seg4`.
 
-## Les données
+### Les étiquettes
 
 | Fichier | Couche | Contenu | Source |
 |---|---|---|---|
@@ -52,9 +73,9 @@ Correspondance avec les noms de travail, utilisés dans `docs/` et dans les `arg
 Lambert 93 (EPSG:2154). Dictionnaire des champs : [donnees/LISEZMOI.md](donnees/LISEZMOI.md).
 Les noms de couches suivent ceux de la chaîne : les fichiers se donnent tels quels à l'étape `Exporter`.
 
-## Prérequis matériel
+## 3. Matériel nécessaire
 
-Ce qui a servi, mesuré sur un seul poste [11] : carte NVIDIA RTX 5060 Ti (16 Go de mémoire vidéo), processeur Intel Core i5-14500,
+En résumé : un PC sous Windows avec une carte graphique NVIDIA récente. Ce qui a servi, mesuré sur un seul poste [11] : carte NVIDIA RTX 5060 Ti (16 Go de mémoire vidéo), processeur Intel Core i5-14500,
 64 Go de mémoire vive, Windows 64 bits avec WSL (Ubuntu).
 Aucune configuration plus petite n'a été essayée : les valeurs ci-dessous ne sont pas des minimums.
 
@@ -68,71 +89,156 @@ Aucune configuration plus petite n'a été essayée : les valeurs ci-dessous ne 
 Les poids des modèles font 19 à 21 Mo (`.pt`) et 38 Mo (`.onnx`) [10].
 Sans carte graphique, on peut réduire la zone avec `-Centre "x,y" -Rayon 150` pour un essai sur un quartier.
 
-## Installer et lancer
+## 4. Installer (une fois par poste)
 
-Postes Windows : tout se lance dans PowerShell, le calcul tourne dans
-[WSL](https://learn.microsoft.com/fr-fr/windows/wsl/) (Ubuntu) avec un GPU NVIDIA.
-Prérequis dans WSL : un environnement Python `~/venv-passages` avec
-[GeoPandas](https://geopandas.org/) et [rasterio](https://rasterio.readthedocs.io/).
+Le calcul tourne sous Linux, dans [WSL](https://learn.microsoft.com/fr-fr/windows/wsl/install) (Linux intégré à Windows).
+On lance tout depuis PowerShell, sous Windows : les scripts `lancer_*.ps1` envoient le calcul dans WSL.
+Ces étapes n'ont pas été rejouées sur un poste neuf : signalez-nous ce qui coince.
 
-### Avec votre propre ortho à 10 cm
+**4.1 Pilote NVIDIA.** Installer le dernier [pilote NVIDIA pour Windows](https://www.nvidia.com/fr-fr/drivers/).
+Il suffit aussi pour WSL ([guide NVIDIA](https://docs.nvidia.com/cuda/wsl-user-guide/)).
+
+**4.2 WSL et Ubuntu.** Dans PowerShell ouvert en administrateur, puis redémarrer le PC :
 
 ```powershell
-# Une fois : ajoute ultralytics, onnx et onnxruntime
-.\lancer_yolo.ps1 -Etape Installer
-
-# 1. Trouver les passages le long de la voirie (export GeoPackage des tronçons)
-.\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-10cm-v1.pt" -Ortho "mon_ortho_10cm.tif" -Voirie "voirie.gpkg" -Seuil 0.35
-
-# 2. Contrôler dans QGIS : champ texte "controle" = passage / faux / passage découpé
-
-# 3. Dessiner les passages contrôlés
-.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_....gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "mon_ortho_10cm.tif"
+wsl --install -d Ubuntu
 ```
 
-### Avec l'ortho IGN 20 cm (flux de l'IGN)
+Au premier lancement d'Ubuntu, choisir un nom d'utilisateur et un mot de passe Linux.
 
-Après l'étape `Installer` ci-dessus. Pas besoin d'ortho ni de voirie : `lancer_ortho_ign.ps1` lit la voirie de la [BD TOPO](https://geoservices.ign.fr/bdtopo)
-et la [BD ORTHO](https://geoservices.ign.fr/bdortho) sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms),
-le long des routes, puis agrandit l'image à 10 cm. Exemple avec Marennes-Hiers-Brouage (code INSEE 17219) :
+**4.3 Environnement Python.** Dans PowerShell (pas besoin d'être administrateur) :
 
 ```powershell
-# 0. Ortho IGN agrandie à 10 cm + voirie de la commune (relancer la même commande si coupure)
+wsl -d Ubuntu -- bash -lc "sudo apt update && sudo apt install -y python3-venv python3-pip git"
+wsl -d Ubuntu -- bash -lc "python3 -m venv ~/venv-passages && source ~/venv-passages/bin/activate && pip install geopandas rasterio"
+```
+
+**4.4 Télécharger le dépôt et les modèles.**
+
+- Le code : bouton vert « Code » puis « Download ZIP » sur cette page, à décompresser par exemple dans `C:\passages`.
+- Les modèles : depuis la [version publiée](../../releases), télécharger les 5 fichiers `.pt` et `.onnx`
+  et les ranger dans le dossier `modeles\` du dépôt.
+
+**4.5 Autoriser les scripts PowerShell.** Windows bloque les scripts téléchargés. Depuis le dossier du dépôt :
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+Get-ChildItem *.ps1 | Unblock-File
+```
+
+**4.6 Installer les outils d'IA et vérifier la carte graphique.** Depuis le dossier du dépôt :
+
+```powershell
+.\lancer_yolo.ps1 -Etape Installer
+wsl -d Ubuntu -- bash -lc "source ~/venv-passages/bin/activate && python -c 'import torch; print(torch.cuda.is_available())'"
+```
+
+La première commande installe [Ultralytics](https://docs.ultralytics.com/) (et PyTorch avec lui), ONNX et ONNX Runtime.
+La seconde doit afficher `True` : la carte graphique est alors bien vue. Sinon, revoir l'étape 4.1.
+
+## 5. Trouver les passages d'une commune
+
+Toutes les commandes se lancent dans PowerShell, **depuis le dossier du dépôt** (`cd C:\passages`).
+Les résultats sont écrits dans `sorties_yolo\`, à côté des scripts. Chaque fichier porte la date et l'heure du lancement.
+
+Deux cas, selon l'image dont vous disposez.
+
+### Cas A : avec l'ortho IGN 20 cm (le plus simple)
+
+Rien à préparer : la chaîne télécharge elle-même l'ortho de l'IGN et la voirie de la
+[BD TOPO](https://geoservices.ign.fr/bdtopo) sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms).
+Il suffit du code INSEE de la commune. Exemple avec Marennes-Hiers-Brouage (17219) :
+
+```powershell
+# 1. Télécharger l'ortho le long des routes et l'agrandir à 10 cm (environ 15 min pour une commune ;
+#    en cas de coupure, relancer la même commande : le travail fait est gardé)
 .\lancer_ortho_ign.ps1 -Commune 17219
 
-# 1. Trouver les passages : modèle IGN, et les deux fichiers produits à l'étape 0
+# 2. Trouver les passages (quelques minutes)
 .\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-ign20cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif" -Voirie "sorties_ign\voirie_17219.gpkg" -Seuil 0.35
 
-# 2. Contrôler dans QGIS (champ controle), comme plus haut
+# 3. Contrôler dans QGIS : voir la partie 6
 
-# 3. Dessiner : même modèle de dessin, sur l'ortho IGN agrandie
-.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_....gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif"
+# 4. Dessiner les passages contrôlés
+.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif"
 ```
 
-Options utiles : `-Estimer` (compte les requêtes sans rien télécharger), `-Voirie "ma_voirie.gpkg"` (votre propre voirie),
-`-Emprise "xmin,ymin,xmax,ymax"` (essai sur un quartier, en Lambert 93). Détail : [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
-En commune rurale, regarder de près les détections sous 0,5 (voir la fiche du modèle).
-La couche par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`), qui ne couvre que les départements
+À l'étape 4, remplacer `yolo_AAAAMMJJ_HHMMSS.gpkg` par le nom du fichier produit à l'étape 2.
+
+Options utiles de `lancer_ortho_ign.ps1` : `-Estimer` (compte ce qu'il faudrait télécharger, sans rien télécharger),
+`-Voirie "ma_voirie.gpkg"` (votre propre voirie), `-Emprise "xmin,ymin,xmax,ymax"` (essai sur un quartier, en Lambert 93).
+Détail : [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
+
+La couche IGN par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`), qui ne couvre que les départements
 photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par exemple `HR.ORTHOIMAGERY.ORTHOPHOTOS`
 (dernière ortho disponible). Le modèle n'a été testé que sur la BD ORTHO 2024 de Charente-Maritime.
 
-Zones de stationnement interdit 5 m en amont des passages
-(article L. 118-5-1 du [code de la voirie routière](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006070667), issu de la [loi d'orientation des mobilités du 24 décembre 2019](https://www.vie-publique.fr/loi/20809-loi-du-24-decembre-2019-dorientation-des-mobilites-lom)) :
-`lancer_zones_5m.ps1`.
+### Cas B : avec votre propre ortho à 10 cm
 
-Détail de chaque étape, y compris le réentraînement : [docs/MODE_EMPLOI_YOLO.md](docs/MODE_EMPLOI_YOLO.md).
+Il faut l'ortho en GeoTIFF à 10 cm, en Lambert 93, et un export des tronçons de voirie de la commune en GeoPackage
+(depuis QGIS : clic droit sur la couche, « Exporter », « Sauvegarder les entités sous… »).
 
-| Fichier | Rôle |
-|---|---|
-| `yolo_passages.py` | chaîne YOLO : préparer, exporter, entraîner, détecter, comparer, dessiner |
-| `detect_passages_langsam.py` | fonctions communes (zone, tuiles, OSM), importées par `yolo_passages.py` |
-| `ortho_ign.py` | ortho IGN 20 cm en flux vers un GeoTIFF à 10 cm |
-| `zones_amont_5m.py` | zones de 5 m en amont des passages |
-| `lancer_*.ps1` | lanceurs PowerShell (WSL) |
+```powershell
+# 1. Trouver les passages
+.\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-10cm-v1.pt" -Ortho "mon_ortho_10cm.tif" -Voirie "ma_voirie.gpkg" -Seuil 0.35
 
-Les scripts restent à la racine : les lanceurs créent `sorties_yolo\` à côté d'eux.
+# 2. Contrôler dans QGIS : voir la partie 6
 
-## Limites
+# 3. Dessiner les passages contrôlés
+.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "mon_ortho_10cm.tif"
+```
+
+Une ortho à une autre résolution (5 cm, 15 cm…) n'a pas été testée : il faut alors la rééchantillonner à 10 cm.
+
+### Sans la chaîne : directement dans QGIS
+
+Les fichiers `.onnx` des deux modèles de détection s'ouvrent dans l'extension QGIS
+[Deepness](https://plugins.qgis.org/plugins/deepness/) ([documentation](https://qgis-plugin-deepness.readthedocs.io/)) :
+on choisit le modèle, la couche d'ortho et la zone, et Deepness dessine les boîtes. Pas de WSL ni de ligne de commande.
+En revanche, on n'a ni le dessin des passages ni la comparaison avec OSM.
+
+## 6. Contrôler dans QGIS
+
+L'étape « trouver » produit `sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg`. Couche à ouvrir : `detections`
+(une boîte par passage supposé, champ `confiance`). La couche `osm_crossing` montre les passages connus d'OSM, et le champ
+`statut_osm` dit si la boîte en est proche (`confirme_osm`) ou non (`a_verifier`).
+
+1. Ajouter un champ texte `controle` à la couche `detections`.
+2. Pour chaque boîte, écrire `passage` (vrai passage), `faux` (autre chose : dos d'âne, ligne d'arrêt, marquage de parking…)
+   ou `passage découpé` (vrai passage, mais la boîte n'en couvre qu'un morceau ou en couvre deux).
+3. Astuce : trier par `confiance`. Au-dessus de 0,75, tout était juste dans nos tests : on peut tout passer
+   à `passage` d'un coup avec la calculatrice de champ, et ne regarder de près que les plus faibles.
+4. Enregistrer, puis **fermer la couche** dans QGIS avant de lancer le dessin (le fichier serait verrouillé).
+
+Le dessin produit `sorties_yolo\contours\contours_AAAAMMJJ_HHMMSS.gpkg`. **La couche à utiliser est `rectangles`** :
+un rectangle par passage, avec `largeur_m` et `longueur_m`. Le champ `methode` dit comment il a été dessiné :
+`yoloseg` (par le modèle, presque toujours bon) ou `boite` (le modèle n'a rien dessiné, on a gardé la boîte : à reprendre à la main).
+Par défaut, seules les boîtes `passage` sont dessinées ; ajouter `-Garder "passage,passage découpé"` pour garder aussi les autres.
+
+Une option : `lancer_zones_5m.ps1` trace ensuite les zones de 5 m en amont des passages, où le stationnement est interdit
+(article L. 118-5-1 du [code de la voirie routière](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006070667), issu de la
+[loi d'orientation des mobilités du 24 décembre 2019](https://www.vie-publique.fr/loi/20809-loi-du-24-decembre-2019-dorientation-des-mobilites-lom)).
+Exemple : `.\lancer_zones_5m.ps1 -Passages "sorties_yolo\contours\contours_AAAAMMJJ_HHMMSS.gpkg"`.
+
+## 7. Résultats obtenus et limites
+
+### Résultats
+
+Une « détection juste » est une boîte qui tombe bien sur un vrai passage, vérifiée à l'œil sur l'ortho.
+Le seuil 0,35 veut dire qu'on garde les boîtes dont le modèle est sûr à au moins 35 % (voir [Lexique](#lexique)).
+
+| Territoire | Ortho | Modèle | Détections justes (seuil 0,35) | Source |
+|---|---|---|---|---|
+| Sud d'Oléron (4 communes) | Oléron 14/09/2026, 10 cm | `passages-detection-10cm-v1` | 546 / 573 (95 %) | [1] |
+| Saint-Pierre-d'Oléron | Oléron 14/09/2026, 10 cm | `passages-detection-10cm-v1` | 340 / 358 (95 %) | [2] |
+| Bassin de Marennes (6 communes) | IGN 2024, 20 cm | `passages-detection-ign20cm-v1` | 282 / 359 (79 %) ; 226 / 245 (92 %) au-dessus de 0,5 | [3] |
+
+Dessin avec `passages-dessin-10cm-v1` : 430 rectangles sur 436 gardés tels quels au contrôle dans le sud d'Oléron [1],
+250 sur 253 sur le bassin de Marennes [3].
+
+Les communes testées n'ont pas servi à l'entraînement du modèle utilisé. Le détail est dans les fiches.
+
+### Limites
 
 - Testé sur un seul territoire (littoral charentais), en été et sans neige. Les autres régions,
   saisons et peintures (passages colorés, résine) ne sont pas testés.
@@ -143,7 +249,30 @@ Les scripts restent à la racine : les lanceurs créent `sorties_yolo\` à côt�
 - Un passage sous un arbre ou une voiture n'est pas vu sur l'image.
 - Les résultats ne remplacent pas un relevé terrain.
 
-## Licences
+## 8. Aller plus loin : réentraîner
+
+Réentraîner un modèle, c'est lui montrer de nouveaux exemples pour qu'il s'adapte à une autre ortho ou à un autre territoire.
+Les étiquettes de `donnees/` servent de point de départ : ajoutez-y vos propres contrôles (la couche `detections`
+contrôlée de la partie 6 est directement réutilisable). Il faut l'image sous les étiquettes ([docs/IMAGES.md](docs/IMAGES.md))
+et une carte graphique. Le pas à pas est dans [docs/MODE_EMPLOI_YOLO.md](docs/MODE_EMPLOI_YOLO.md) et dans [donnees/LISEZMOI.md](donnees/LISEZMOI.md).
+
+Règle à retenir : une commune qui a servi à l'entraînement ne peut plus servir à mesurer la qualité du modèle.
+
+Les scripts, pour qui veut regarder sous le capot :
+
+| Fichier | Rôle |
+|---|---|
+| `yolo_passages.py` | chaîne YOLO : préparer, exporter, entraîner, détecter, comparer, dessiner |
+| `detect_passages_langsam.py` | fonctions communes (zone, vignettes, OSM), importées par `yolo_passages.py` |
+| `ortho_ign.py` | ortho IGN 20 cm en flux vers un GeoTIFF à 10 cm |
+| `zones_amont_5m.py` | zones de 5 m en amont des passages |
+| `lancer_*.ps1` | lanceurs PowerShell (calcul dans WSL) |
+
+Les scripts doivent rester ensemble à la racine : les lanceurs créent `sorties_yolo\` à côté d'eux.
+
+## 9. Licences et citation
+
+### Licences
 
 - **Code et modèles** : [GNU AGPL-3.0](LICENSE). Les modèles dérivent du jeu
   [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings) et des poids
@@ -156,10 +285,36 @@ Les scripts restent à la racine : les lanceurs créent `sorties_yolo\` à côt�
 - Aucune donnée [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) n'est publiée ici :
   la chaîne la télécharge à la volée pour comparer.
 
-## Citer
+### Citer
 
 Pôle Marennes Oléron, service SIT. *Passages piétons sur orthophoto (YOLO)*, décembre 2026.
 Voir [CITATION.cff](CITATION.cff).
+
+## Lexique
+
+| Mot | Sens |
+|---|---|
+| Orthophoto (ortho) | Photo aérienne redressée pour se superposer exactement à une carte. |
+| Résolution (10 cm, 20 cm) | Taille au sol d'un pixel. À 10 cm, une bande de passage piéton (50 cm) fait 5 pixels de large. |
+| Vision par ordinateur | Programmes qui analysent des images. |
+| Modèle | Programme qui a appris une tâche à partir d'exemples. Ici, un fichier `.pt` ou `.onnx` d'environ 20 à 40 Mo. |
+| [YOLO](https://docs.ultralytics.com/models/yolo11/) | Famille de modèles rapides qui trouvent des objets dans une image. Nous utilisons YOLO11s (« s » = petite taille). |
+| Détection | Trouver un objet et l'entourer d'une boîte (rectangle droit). |
+| Segmentation | Dessiner le contour exact de l'objet, pixel par pixel. Ici, le modèle « dessin ». |
+| Vignette | Petit carré d'image donné au modèle (ici 224 × 224 pixels, agrandi à 448). |
+| Confiance | Note de 0 à 1 que le modèle donne à chaque boîte : sa certitude d'avoir vu un passage. |
+| Seuil | Confiance minimale pour garder une boîte. Plus bas : on rate moins de passages mais on a plus de faux. |
+| Faux positif (`faux`) | Boîte posée sur autre chose qu'un passage. |
+| Étiquette | Exemple contrôlé à la main (boîte ou rectangle) qui sert à entraîner ou à évaluer un modèle. |
+| Entraînement | Phase où le modèle apprend à partir des étiquettes. Se fait une fois ; ensuite, on ne fait que l'utiliser. |
+| Époque | Un passage complet sur tous les exemples pendant l'entraînement. Nos modèles en ont fait 100. |
+| Précision | Part des boîtes trouvées qui sont de vrais passages. 0,9 = 9 boîtes sur 10 sont justes. |
+| Rappel | Part des vrais passages que le modèle a trouvés. 0,9 = 1 passage sur 10 est raté. |
+| mAP50, mAP50-95 | Notes globales de 0 à 1 qui combinent précision et rappel à tous les seuils. Le mAP50-95 exige en plus des boîtes très bien placées. Plus c'est haut, mieux c'est. |
+| Validation interne | Scores calculés pendant l'entraînement, sur des exemples mis de côté. Utile pour comparer des modèles entre eux ; les scores « sur le terrain » des fiches sont plus parlants. |
+| GPU, CUDA | La carte graphique et la technologie NVIDIA qui lui fait faire les calculs. Beaucoup plus rapide que le processeur pour ces modèles. |
+| WSL | Linux intégré à Windows, où tourne le calcul. |
+| `.pt` / `.onnx` | Deux formats du même modèle : `.pt` pour la chaîne (PyTorch), `.onnx` pour QGIS avec Deepness. |
 
 ## Sources
 

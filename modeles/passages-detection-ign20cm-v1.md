@@ -2,6 +2,7 @@
 
 | | |
 |---|---|
+| À utiliser pour | Trouver les passages sur la **BD ORTHO IGN 20 cm** téléchargée par `lancer_ortho_ign.ps1` (cas A du README). |
 | Rôle | Trouver les passages piétons peints sur la [BD ORTHO](https://geoservices.ign.fr/bdortho) de l'IGN à 20 cm |
 | Architecture | [YOLO11s](https://docs.ultralytics.com/models/yolo11/) détection, 1 classe `passage_pieton` |
 | Fichiers (version publiée) | `passages-detection-ign20cm-v1.pt`, `passages-detection-ign20cm-v1.onnx` |
@@ -12,6 +13,8 @@
 
 ## Entraînement
 
+Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pour utiliser le modèle, passer directement aux scores.
+
 - Départ : `yolo11s.pt`, 100 époques, images de 448 px, mêmes réglages que `passages-detection-10cm-v1` [1].
   Le modèle progressait encore à la dernière époque [2] : 200 époques gagneraient sans doute un peu.
 - Jeu : jeu polonais [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings)
@@ -20,6 +23,8 @@
   Les deux orthos concordent : décalage médian de 0,1 m mesuré sur 30 contrôles [4].
 
 ## Scores
+
+Comment lire ces chiffres : la **précision** est la part des boîtes trouvées qui sont de vrais passages, le **rappel** la part des vrais passages trouvés, le **mAP** une note globale de 0 à 1 (voir le [Lexique](../README.md#lexique)). Les scores « sur le terrain » sont les plus parlants : ils comptent ce qu'une personne a vérifié à l'œil sur des communes que le modèle n'avait jamais vues.
 
 Validation interne, meilleure époque (100) [2] : précision 0,813, rappel 0,740, mAP50 0,806, mAP50-95 0,524.
 Images plus floues : ces scores ne se comparent pas à ceux d'`passages-detection-10cm-v1`.

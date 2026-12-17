@@ -1,5 +1,9 @@
 # Étiquettes des passages piétons
 
+Une étiquette est un exemple vérifié à la main : « ici, il y a un passage » ou « ici, ce n'est pas un passage ».
+Ces fichiers servent à **réentraîner** un modèle (lui apprendre sur de nouveaux exemples) ou à **mesurer** sa qualité.
+Pour simplement trouver les passages d'une commune, vous n'en avez pas besoin : voir le [README](../README.md).
+
 Deux GeoPackage en Lambert 93 (EPSG:2154), sous [Licence Ouverte 2.0](../LICENCE_DONNEES.md).
 Mention : « Pôle Marennes Oléron (SIT), étiquettes passages piétons, décembre 2026 ».
 
@@ -17,7 +21,7 @@ Boîtes trouvées par les modèles, puis classées à la main. 2 285 boîtes [1]
 | `controle` | `passage` (1 611), `faux` (567) ou `passage découpé` (107 : vrai passage mal cadré, à écarter) |
 | `confiance` | confiance du modèle (0 à 1). Pour les lots `comparaison_*` : la plus forte des deux |
 | `ortho_controle` | ortho sur laquelle le contrôle a été fait |
-| `modele_detection` | modèle qui a produit la boîte |
+| `modele_detection` | modèle qui a produit la boîte (les premiers lots viennent de modèles d'essai) |
 | `entraine_dans` | modèles entraînés avec cette boîte (`aucun` = jamais vue : boîte de test) |
 | `lot` | fichier de contrôle d'origine (un lot = une commune ou un secteur, un jour) |
 

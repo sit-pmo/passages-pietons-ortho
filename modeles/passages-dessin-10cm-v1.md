@@ -2,6 +2,7 @@
 
 | | |
 |---|---|
+| À utiliser pour | **Dessiner** les passages après le contrôle dans QGIS, quelle que soit l'ortho (10 cm, ou IGN agrandie à 10 cm). |
 | Rôle | Dessiner chaque passage trouvé (masque, puis rectangle orienté) |
 | Architecture | [YOLO11s-seg](https://docs.ultralytics.com/tasks/segment/), 1 classe `passage_pieton` |
 | Fichier (version publiée) | `passages-dessin-10cm-v1.pt` (pas d'ONNX : sert à l'étape `Contours`) |
@@ -11,6 +12,8 @@
 
 ## Entraînement
 
+Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pour utiliser le modèle, passer directement aux scores.
+
 - Départ : `yolo11s-seg.pt`, 100 époques, images de 448 px [1].
 - Jeu : polygones du jeu polonais [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings)
   + rectangles corrigés à la main de La Brée, Saint-Pierre, Saint-Denis et Saint-Georges
@@ -19,6 +22,8 @@
   `donnees/passages_dessines.gpkg` (champ `entraine_dans`). La commande exacte n'a pas été notée.
 
 ## Scores
+
+Comment lire ces chiffres : la **précision** est la part des boîtes trouvées qui sont de vrais passages, le **rappel** la part des vrais passages trouvés, le **mAP** une note globale de 0 à 1 (voir le [Lexique](../README.md#lexique)). Les scores « sur le terrain » sont les plus parlants : ils comptent ce qu'une personne a vérifié à l'œil sur des communes que le modèle n'avait jamais vues.
 
 Validation interne, époque 100 (meilleure « fitness » Ultralytics) [3] :
 masques : précision 0,947, rappel 0,915, mAP50 0,965, mAP50-95 0,752.
