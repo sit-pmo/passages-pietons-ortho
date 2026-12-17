@@ -227,9 +227,17 @@ automatiquement (3 lancements au plus), et une commune en échec n'arrête pas l
 Le territoire se donne d'une de ces trois façons : `-Communes "17219,17058"` (codes INSEE),
 `-Epci 241700699` (code SIREN de l'intercommunalité, 9 chiffres) ou `-Departement 17`.
 
-Résultats dans `sorties_territoire\<territoire>\` : un `detections_<code INSEE>.gpkg` par commune (le même fichier
-que l'étape 2 ci-dessus, à contrôler puis à dessiner de la même façon), et `suivi_territoire.csv` (statut et nombre
-de détections par commune). En cas de coupure, relancer **la même commande** : les communes déjà faites sont sautées.
+Résultats dans `sorties_territoire\<territoire>\` :
+
+- `detections_<code INSEE>.gpkg` : un fichier par commune (le même que l'étape 2 ci-dessus) ;
+- `detections_<territoire>.gpkg` : toutes les détections du territoire en un seul fichier, avec la colonne `code_insee`,
+  à contrôler puis à dessiner de la même façon. Un passage en limite de deux communes peut être trouvé deux fois
+  (la voirie de chaque commune déborde de 50 m) : la boîte la moins sûre est alors retirée ;
+- `suivi_territoire.csv` : statut, nombre de détections et durées par commune ;
+- `bilan_AAAAMMJJ_HHMMSS.txt` : le bilan affiché en fin de calcul (durées de la voirie, du téléchargement IGN,
+  de la détection et totale ; détections du lancement et du fichier fusionné ; place prise par les orthos).
+
+En cas de coupure, relancer **la même commande** : les communes déjà faites sont sautées, et le fichier fusionné est refait.
 
 Options : `-Modele`, `-Seuil` (0,35 par défaut), `-SansOsm`, et `-SupprimerOrtho` pour effacer l'ortho de chaque commune
 après sa détection (place disque).
