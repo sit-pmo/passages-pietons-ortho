@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Si vous réutilisez ce travail, merci de le citer ainsi."
+title: "Passages piétons sur orthophoto (YOLO)"
+authors:
+  - name: "Pôle Marennes Oléron, service SIT"
+date-released: 2026-12-17
+license: AGPL-3.0-only
+keywords:
+  - passages piétons
+  - orthophoto
+  - YOLO
+  - détection d'objets
+  - Marennes-Oléron
