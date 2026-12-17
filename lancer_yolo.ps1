@@ -196,7 +196,7 @@ switch ($Etape) {
         $argsPy = "contours --detections '$(Convert-VersWsl $Detections)' --ortho '$orthoW' --sortie '$dossier/sorties_yolo/contours' --valeurs '$Garder'"
         if ($Tout) { $argsPy += " --tout" }
         if ($ModeleSeg) {
-            if (-not (Test-Path $ModeleSeg)) { Write-Host "Modèle introuvable : $ModeleSeg" -ForegroundColor Red; exit 1 }
+            if (-not (Test-Path $ModeleSeg)) { Write-Host "Modèle introuvable : $ModeleSeg" -ForegroundColor Red; Write-Host "Télécharger les fichiers .pt de la version publiée (page Releases du dépôt GitHub) et les ranger dans modeles\" -ForegroundColor Yellow; exit 1 }
             $argsPy += " --modele-seg '$(Convert-VersWsl $ModeleSeg)'"
         }
         Invoke-Wsl "$activer && python '$script' $argsPy"
@@ -217,7 +217,13 @@ switch ($Etape) {
         Invoke-Wsl "$activer && python '$script' extraits --contours '$(Convert-VersWsl $FichierContours)' --ortho '$orthoW' --sortie '$dossier/sorties_yolo/extraits'"
     }
     "Detecter" {
-        if (-not $Modele -or -not (Test-Path $Modele)) { Write-Host "Donner -Modele <chemin vers best.pt>" -ForegroundColor Red; exit 1 }
+        if (-not $Modele) { Write-Host "Donner -Modele <chemin vers le fichier .pt du modèle>" -ForegroundColor Red; exit 1 }
+        if (-not (Test-Path $Modele)) {
+            # Cas fréquent : les modèles ne sont pas dans le dépôt, ils se téléchargent à part
+            Write-Host "Modèle introuvable : $Modele" -ForegroundColor Red
+            Write-Host "Télécharger les fichiers .pt de la version publiée (page Releases du dépôt GitHub) et les ranger dans modeles\" -ForegroundColor Yellow
+            exit 1
+        }
         $argsPy = "detecter --modele '$(Convert-VersWsl $Modele)' --ortho '$orthoW' --voirie '$(Convert-VersWsl $Voirie)' --sortie '$dossier/sorties_yolo/detections' --seuil $($Seuil.ToString($inv))"
         if ($Centre)  { $argsPy += " --centre '$Centre' --rayon $Rayon" }
         if ($SansOsm) { $argsPy += " --sans-osm" }
