@@ -215,8 +215,7 @@ L'étape « trouver » produit `sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpk
 1. Ajouter un champ texte `controle` à la couche `detections`.
 2. Pour chaque boîte, écrire `passage` (vrai passage), `faux` (autre chose : dos d'âne, ligne d'arrêt, marquage de parking…)
    ou `passage découpé` (vrai passage, mais la boîte n'en couvre qu'un morceau ou en couvre deux).
-3. Astuce : trier par `confiance`. Au-dessus de 0,75, tout était juste dans nos tests : on peut tout passer
-   à `passage` d'un coup avec la calculatrice de champ, et ne regarder de près que les plus faibles.
+3. Astuce : trier par `confiance`. Au-dessus de 0,75, tout était juste dans nos tests.
 4. Enregistrer, puis **fermer la couche** dans QGIS avant de lancer le dessin (le fichier serait verrouillé).
 
 Le dessin produit `sorties_yolo\contours\contours_AAAAMMJJ_HHMMSS.gpkg`. **La couche à utiliser est `rectangles`** :
