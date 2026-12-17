@@ -75,6 +75,8 @@ Postes Windows : tout se lance dans PowerShell, le calcul tourne dans
 Prérequis dans WSL : un environnement Python `~/venv-passages` avec
 [GeoPandas](https://geopandas.org/) et [rasterio](https://rasterio.readthedocs.io/).
 
+### Avec votre propre ortho à 10 cm
+
 ```powershell
 # Une fois : ajoute ultralytics, onnx et onnxruntime
 .\lancer_yolo.ps1 -Etape Installer
@@ -88,9 +90,31 @@ Prérequis dans WSL : un environnement Python `~/venv-passages` avec
 .\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_....gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "mon_ortho_10cm.tif"
 ```
 
-Pour l'ortho IGN 20 cm : `lancer_ortho_ign.ps1` la télécharge sur le flux de la
-[Géoplateforme](https://data.geopf.fr/wms-r/wms) le long de la voirie et l'agrandit à 10 cm.
-Puis détection avec `passages-detection-ign20cm-v1`. Voir [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
+### Avec l'ortho IGN 20 cm (flux de l'IGN)
+
+Après l'étape `Installer` ci-dessus. Pas besoin d'ortho ni de voirie : `lancer_ortho_ign.ps1` lit la voirie de la [BD TOPO](https://geoservices.ign.fr/bdtopo)
+et la [BD ORTHO](https://geoservices.ign.fr/bdortho) sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms),
+le long des routes, puis agrandit l'image à 10 cm. Exemple avec Marennes-Hiers-Brouage (code INSEE 17219) :
+
+```powershell
+# 0. Ortho IGN agrandie à 10 cm + voirie de la commune (relancer la même commande si coupure)
+.\lancer_ortho_ign.ps1 -Commune 17219
+
+# 1. Trouver les passages : modèle IGN, et les deux fichiers produits à l'étape 0
+.\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-ign20cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif" -Voirie "sorties_ign\voirie_17219.gpkg" -Seuil 0.35
+
+# 2. Contrôler dans QGIS (champ controle), comme plus haut
+
+# 3. Dessiner : même modèle de dessin, sur l'ortho IGN agrandie
+.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_....gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\ortho_17219_10cm.tif"
+```
+
+Options utiles : `-Estimer` (compte les requêtes sans rien télécharger), `-Voirie "ma_voirie.gpkg"` (votre propre voirie),
+`-Emprise "xmin,ymin,xmax,ymax"` (essai sur un quartier, en Lambert 93). Détail : [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
+En commune rurale, regarder de près les détections sous 0,5 (voir la fiche du modèle).
+La couche par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`), qui ne couvre que les départements
+photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par exemple `HR.ORTHOIMAGERY.ORTHOPHOTOS`
+(dernière ortho disponible). Le modèle n'a été testé que sur la BD ORTHO 2024 de Charente-Maritime.
 
 Zones de stationnement interdit 5 m en amont des passages
 (article L. 118-5-1 du [code de la voirie routière](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006070667), issu de la [loi d'orientation des mobilités du 24 décembre 2019](https://www.vie-publique.fr/loi/20809-loi-du-24-decembre-2019-dorientation-des-mobilites-lom)) :
