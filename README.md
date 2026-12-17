@@ -184,7 +184,7 @@ photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par e
 
 ### Cas B : avec votre propre ortho à 10 cm
 
-Il faut l'ortho en GeoTIFF à 10 cm, en Lambert 93, et un export des tronçons de voirie de la commune en GeoPackage
+Il faut une ortho en GeoTIFF à 10 cm, en Lambert 93, et un export des tronçons de voirie de la commune en GeoPackage
 (depuis QGIS : clic droit sur la couche, « Exporter », « Sauvegarder les entités sous… »).
 
 ```powershell
