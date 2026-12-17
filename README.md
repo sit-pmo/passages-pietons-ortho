@@ -174,6 +174,20 @@ $insee = "17219"
 À l'étape 4, remplacer `yolo_AAAAMMJJ_HHMMSS.gpkg` par le nom du fichier produit à l'étape 2
 (il est affiché à la fin de l'étape 2, ligne « Résultats : », et rangé dans `sorties_yolo\detections\`).
 
+**Si des blocs sont « en échec » à l'étape 1.** L'ortho est téléchargée par blocs de 204,8 m de côté.
+Le flux de l'IGN est parfois saturé : chaque bloc est alors redemandé jusqu'à 6 fois, en attendant de plus en plus longtemps
+(2 s, puis 4 s, 8 s… soit au moins 2 min). S'il échoue encore, la console affiche `bloc i,j en échec (...) : à refaire`, et la fin du calcul
+affiche `Incomplet : N blocs restent`. Dans ce cas :
+
+1. Relancer **exactement la même commande** (`.\lancer_ortho_ign.ps1 -Commune $insee`). Seuls les blocs manquants
+   sont redemandés : c'est rapide.
+2. Recommencer jusqu'à ce que `Incomplet` n'apparaisse plus. Si les échecs persistent, réessayer plus tard, ou baisser le nombre de requêtes en parallèle : `-Fils 2`.
+3. Ne passer à l'étape 2 qu'une fois l'ortho complète : un bloc manquant reste noir, et les passages qui s'y trouvent
+   ne seront pas trouvés.
+
+À ne pas confondre : les blocs **vides** (`N vides` dans le compteur) sont normaux. Ce sont des zones où l'IGN n'a pas
+d'image (en mer, par exemple).
+
 Options utiles de `lancer_ortho_ign.ps1` : `-Estimer` (compte ce qu'il faudrait télécharger, sans rien télécharger),
 `-Voirie "ma_voirie.gpkg"` (votre propre voirie), `-Emprise "xmin,ymin,xmax,ymax"` (essai sur un quartier, en Lambert 93).
 Détail : [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
