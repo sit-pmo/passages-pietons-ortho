@@ -51,7 +51,8 @@ Les noms de couches suivent ceux de la chaîne : les fichiers se donnent tels qu
 
 ## Prérequis matériel
 
-Ce qui a servi, mesuré sur un seul poste : une carte NVIDIA RTX 5060 Ti, sous Windows avec WSL (Ubuntu).
+Ce qui a servi, mesuré sur un seul poste [11] : carte NVIDIA RTX 5060 Ti, processeur Intel Core i5-14500,
+64 Go de mémoire vive, Windows 64 bits avec WSL (Ubuntu).
 Aucune configuration plus petite n'a été essayée : les valeurs ci-dessous ne sont pas des minimums.
 
 | | Détection et dessin | Entraînement |
@@ -147,3 +148,4 @@ Voir [CITATION.cff](CITATION.cff).
 8. [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md) (essai du 14/12/2026).
 9. Taille du fichier `ortho_oleron_ign2024_10cm.tif` produit le 16/12/2026 (373 Mo).
 10. Taille des fichiers de poids des 3 modèles (17/12/2026).
+11. Fiche système du poste de calcul du service (17/12/2026).
