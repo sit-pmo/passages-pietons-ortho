@@ -42,8 +42,8 @@ La chaîne compare aussi les détections aux passages déjà connus d'[OpenStree
 ## 2. Ce que contient le dépôt
 
 - **Les scripts** de la chaîne, à la racine.
-- **Les fiches des 3 modèles**, dans `modeles/`. Les modèles eux-mêmes (fichiers `.pt` et `.onnx`) sont
-  à télécharger sur la page de la [version publiée](../../releases) : ils sont trop lourds pour le dépôt.
+- **Les fiches des 3 modèles**, dans `modeles/`. Les modèles eux-mêmes (fichiers `.pt` et `.onnx`) ne sont **pas**
+  dans le dépôt : ils sont joints à la [version publiée](../../releases), et `telecharger_modeles.ps1` les récupère (étape 4.6).
 - **Les étiquettes** : toutes les boîtes et tous les rectangles contrôlés à la main, dans `donnees/`.
   Elles servent à réentraîner ou à évaluer un modèle.
 - Les images ne sont pas fournies (plusieurs Go) : [docs/IMAGES.md](docs/IMAGES.md) explique comment les retrouver.
@@ -113,11 +113,9 @@ wsl -d Ubuntu -- bash -lc "sudo apt update && sudo apt install -y python3-venv p
 wsl -d Ubuntu -- bash -lc "python3 -m venv ~/venv-passages && source ~/venv-passages/bin/activate && pip install geopandas rasterio"
 ```
 
-**4.4 Télécharger le dépôt et les modèles.**
-
-- Le code : bouton vert « Code » puis « Download ZIP » sur cette page, à décompresser par exemple dans `C:\passages`.
-- Les modèles : depuis la [version publiée](../../releases), télécharger les 5 fichiers `.pt` et `.onnx`
-  et les ranger dans le dossier `modeles\` du dépôt.
+**4.4 Télécharger le code.** Bouton vert « Code » puis « Download ZIP » sur cette page,
+à décompresser par exemple dans `C:\passages`. Toutes les commandes suivantes se lancent depuis ce dossier :
+dans PowerShell, taper `cd C:\passages`.
 
 **4.5 Autoriser les scripts PowerShell.** Windows bloque les scripts téléchargés. Depuis le dossier du dépôt :
 
@@ -126,7 +124,17 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 Get-ChildItem *.ps1 | Unblock-File
 ```
 
-**4.6 Installer les outils d'IA et vérifier la carte graphique.** Depuis le dossier du dépôt :
+**4.6 Télécharger les modèles.** Les modèles (les fichiers qui « savent » reconnaître les passages) ne sont pas
+dans le zip du code : ils sont trop lourds pour Git et sont joints à la [version publiée](../../releases).
+Une commande les télécharge, vérifie qu'ils sont complets et les range dans `modeles\` :
+
+```powershell
+.\telecharger_modeles.ps1
+```
+
+Elle doit finir par « Les 5 modèles sont dans … ». En cas d'échec, la relancer : les fichiers déjà là ne sont pas retéléchargés.
+
+**4.7 Installer les outils d'IA et vérifier la carte graphique.** Depuis le dossier du dépôt :
 
 ```powershell
 .\lancer_yolo.ps1 -Etape Installer
@@ -289,6 +297,7 @@ Les scripts, pour qui veut regarder sous le capot :
 | `ortho_ign.py` | ortho IGN 20 cm en flux vers un GeoTIFF à 10 cm |
 | `zones_amont_5m.py` | zones de 5 m en amont des passages |
 | `lancer_*.ps1` | lanceurs PowerShell (calcul dans WSL) |
+| `telecharger_modeles.ps1` | télécharge et vérifie les modèles de la version publiée |
 
 Les scripts doivent rester ensemble à la racine : les lanceurs créent `sorties_yolo\` à côté d'eux.
 
