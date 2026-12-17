@@ -84,5 +84,5 @@ if (-not $Estimer) {
     # Rappel de la commande suivante (détection avec le modèle retenu sur Oléron)
     $voirieUtilisee = Join-Path (Split-Path $Sortie) "voirie_$Commune.gpkg"
     Write-Host "`nÉtape suivante (détection) :" -ForegroundColor Cyan
-    Write-Host ".\lancer_yolo.ps1 -Etape Detecter -Modele `"modeles\ign20_c\weights\best.pt`" -Seuil 0.35 -Ortho `"$Sortie`" -Voirie `"$voirieUtilisee`""
+    Write-Host ".\lancer_yolo.ps1 -Etape Detecter -Modele `"modeles\passages-detection-ign20cm-v1.pt`" -Seuil 0.35 -Ortho `"$Sortie`" -Voirie `"$voirieUtilisee`""
 }

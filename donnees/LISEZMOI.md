@@ -39,7 +39,7 @@ Un rectangle par passage, calé à la main sur les bandes peintes. 1 440 passage
 | `methode_dessin` | dessin d'origine avant correction : `yoloseg` (1 277), `sam` (77), `boite` (54), `bandes` (9), `ajout manuel` (23 passages ratés par la détection) |
 | `largeur_m`, `longueur_m` | côtés du rectangle orienté minimal, recalculés sur la géométrie finale (médianes 3,41 m et 5,85 m) |
 | `ortho_controle` | ortho de référence |
-| `entraine_dans` | `oleron_seg4 (hypothèse)` pour les 4 communes qui ont servi au dessin, sinon `aucun` |
+| `entraine_dans` | `passages-dessin-10cm-v1 (hypothèse)` pour les 4 communes qui ont servi au dessin, sinon `aucun` |
 
 ## Réutiliser pour entraîner
 

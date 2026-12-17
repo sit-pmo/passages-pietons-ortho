@@ -1,4 +1,4 @@
-> Document de travail du service (décembre 2026), gardé tel quel.
+> Document de travail du service (décembre 2026), gardé tel quel. Les modèles y portent leurs noms de travail : `oleron_c` = `passages-detection-10cm-v1`, `ign20_c` = `passages-detection-ign20cm-v1`, `oleron_seg4` = `passages-dessin-10cm-v1`.
 
 # Passages piétons sur l'ortho IGN 20 cm (mode d'emploi v5)
 

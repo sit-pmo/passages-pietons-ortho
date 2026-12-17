@@ -1,4 +1,4 @@
-> Document de travail du service, gardé tel quel. Les fichiers `etiquettes\...gpkg` cités ici correspondent au champ `lot` de `donnees/etiquettes_detection.gpkg`. Les rectangles de `resultats_oleron\passages\` sont dans `donnees/passages_dessines.gpkg`.
+> Document de travail du service, gardé tel quel. Les modèles y portent leurs noms de travail : `oleron_c` = `passages-detection-10cm-v1`, `ign20_c` = `passages-detection-ign20cm-v1`, `oleron_seg4` = `passages-dessin-10cm-v1`. Les fichiers `etiquettes\...gpkg` cités ici correspondent au champ `lot` de `donnees/etiquettes_detection.gpkg`. Les rectangles de `resultats_oleron\passages\` sont dans `donnees/passages_dessines.gpkg`.
 
 # Passages piétons : chaîne YOLO (mode d'emploi)
 

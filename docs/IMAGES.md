@@ -32,7 +32,7 @@ Licence Ouverte 2.0. Fiche de métadonnées :
 Accès : flux WMS indiqué dans la fiche, ou [page de téléchargement des données ouvertes](https://carto.marennes-oleron.com/geo_open_data/).
 Pour la chaîne, il faut un GeoTIFF à 10 cm : télécharger le fichier, ou enregistrer le flux à 10 cm dans QGIS.
 
-À défaut, les étiquettes d'Oléron se servent aussi sur la BD ORTHO IGN 2024 (c'est ainsi qu'`ign20_c` a été entraîné).
+À défaut, les étiquettes d'Oléron se servent aussi sur la BD ORTHO IGN 2024 (c'est ainsi qu'`passages-detection-ign20cm-v1` a été entraîné).
 
 ## Jeu polonais
 

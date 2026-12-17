@@ -1,10 +1,10 @@
-# Fiche modèle : oleron_c (détection, ortho 10 cm)
+# Fiche modèle : passages-detection-10cm-v1 (détection, ortho 10 cm)
 
 | | |
 |---|---|
 | Rôle | Trouver les passages piétons peints (une boîte par passage) |
 | Architecture | [YOLO11s](https://docs.ultralytics.com/models/yolo11/) détection, 1 classe `passage_pieton` |
-| Fichiers (version publiée) | `oleron_c_best.pt` (chaîne YOLO), `oleron_c_deepness.onnx` (QGIS, [Deepness](https://plugins.qgis.org/plugins/deepness/)) |
+| Fichiers (version publiée) | `passages-detection-10cm-v1.pt` (chaîne YOLO), `passages-detection-10cm-v1.onnx` (QGIS, [Deepness](https://plugins.qgis.org/plugins/deepness/)) |
 | Image attendue | ortho RVB à **10 cm**, Lambert 93 |
 | Seuil conseillé | **0,35** |
 | Licence | [AGPL-3.0](../LICENSE) |
@@ -42,17 +42,17 @@ Rappel : dans le sud, 15 passages ratés ont été ajoutés à la main, soit un 
 
 ## Limites
 
-- Sur l'ortho IGN 20 cm agrandie, beaucoup de faux : 305 détections sur Marennes contre 136 avec `ign20_c`,
-  pour le même nombre de passages OSM retrouvés (64 contre 65 sur 84) [7]. Utiliser `ign20_c` pour l'IGN.
+- Sur l'ortho IGN 20 cm agrandie, beaucoup de faux : 305 détections sur Marennes contre 136 avec `passages-detection-ign20cm-v1`,
+  pour le même nombre de passages OSM retrouvés (64 contre 65 sur 84) [7]. Utiliser `passages-detection-ign20cm-v1` pour l'IGN.
 - Faux fréquents : dos d'âne, marquages de parking, bandes d'arrêt.
 - Testé sur un seul territoire et une seule date d'ortho.
 
 ## Sources
 
-1. [`args.yaml`](oleron_c/args.yaml) de l'entraînement.
+1. [`args.yaml`](passages-detection-10cm-v1/args.yaml) de l'entraînement.
 2. Comptage du dépôt osm-yolo-crossings, partie `dataset/YOLO` (étape `Pologne` de la chaîne).
 3. Commande d'export notée dans [docs/MODE_EMPLOI_YOLO.md](../docs/MODE_EMPLOI_YOLO.md) (modèle C).
-4. [`results.csv`](oleron_c/results.csv), époque 98 (meilleure « fitness » Ultralytics).
+4. [`results.csv`](passages-detection-10cm-v1/results.csv), époque 98 (meilleure « fitness » Ultralytics).
 5. Notes de projet du 10-11/12/2026 (bilans de contrôle de La Brée et de Saint-Pierre).
 6. Lot `yolo_20261211_134938` de `donnees/etiquettes_detection.gpkg` (contrôle du 11/12/2026).
 7. Contrôle de Marennes-Hiers-Brouage, 16/12/2026, lot `yolo_20261216_101447_17219`.

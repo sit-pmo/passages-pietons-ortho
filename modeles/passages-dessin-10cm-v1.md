@@ -1,10 +1,10 @@
-# Fiche modèle : oleron_seg4 (dessin des passages)
+# Fiche modèle : passages-dessin-10cm-v1 (dessin des passages)
 
 | | |
 |---|---|
 | Rôle | Dessiner chaque passage trouvé (masque, puis rectangle orienté) |
 | Architecture | [YOLO11s-seg](https://docs.ultralytics.com/tasks/segment/), 1 classe `passage_pieton` |
-| Fichier (version publiée) | `oleron_seg4_best.pt` (pas d'ONNX : sert à l'étape `Contours`) |
+| Fichier (version publiée) | `passages-dessin-10cm-v1.pt` (pas d'ONNX : sert à l'étape `Contours`) |
 | Image attendue | 10 cm (ortho 10 cm, ou IGN 20 cm agrandie) |
 | Licence | [AGPL-3.0](../LICENSE) |
 | Date | 11/12/2026 |
@@ -40,7 +40,7 @@ Pour comparaison, la version précédente (`oleron_seg2`) gardait 85 à 87 % des
 
 ## Sources
 
-1. [`args.yaml`](oleron_seg4/args.yaml).
+1. [`args.yaml`](passages-dessin-10cm-v1/args.yaml).
 2. Notes de projet du 11/12/2026 (bilan de contrôle du sud d'Oléron).
-3. [`results.csv`](oleron_seg4/results.csv).
+3. [`results.csv`](passages-dessin-10cm-v1/results.csv).
 4. Contrôle du 17/12/2026 sur le bassin de Marennes.
