@@ -75,6 +75,13 @@ def main():
             osms.append(o)
 
     sortie = Path(args.sortie)
+    # Un fichier fusionné déjà contrôlé dans QGIS (champ controle rempli) n'est jamais écrasé :
+    # la nouvelle fusion va à côté, dans <nom>_nouveau.gpkg
+    if sortie.exists():
+        ancien = lire_couche(sortie, "detections")
+        if ancien is not None and "controle" in ancien.columns and ancien["controle"].notna().any():
+            sortie = sortie.with_name(sortie.stem + "_nouveau.gpkg")
+            print(f"Le fichier fusionné est déjà contrôlé : il est gardé tel quel, nouvelle fusion dans {sortie.name}")
     tmp = sortie.with_name(sortie.stem + "_en_cours.gpkg")
     if tmp.exists():
         tmp.unlink()

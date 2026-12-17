@@ -1,11 +1,13 @@
 ﻿<#
 .SYNOPSIS
-    Chaîne complète sur un territoire : voirie BD TOPO, ortho IGN, puis détection des passages, commune par commune.
+    Chaîne complète sur un territoire (commune, communes, EPCI ou département) : voirie BD TOPO, ortho, détection,
+    puis, après le contrôle dans QGIS, dessin des passages.
 
 .DESCRIPTION
     Enchaîne les trois lanceurs existants, sans les modifier :
       1. lancer_voirie.ps1     voirie BD TOPO de toutes les communes du territoire (voirie\bdtopo\)
-      2. lancer_ortho_ign.ps1  ortho IGN 20 cm agrandie à 10 cm, pour une commune (sorties_ign\)
+      2. lancer_ortho_ign.ps1  ortho IGN 20 cm agrandie à 10 cm, pour une commune (sorties_ign\<INSEE>\)
+                               (sauté avec -Ortho : on utilise alors votre ortho à 10 cm, cas B)
       3. lancer_yolo.ps1       détection (étape Detecter) sur cette ortho et cette voirie
     Les étapes 2 et 3 se font commune par commune. La détection n'est lancée que si l'ortho est complète.
     Si le flux IGN laisse des blocs en échec, l'ortho est relancée (3 fois au plus) : seuls les blocs
@@ -16,13 +18,21 @@
       suivi_territoire.csv      une ligne par commune : statut, nombre de détections, durées
       detections_<territoire>.gpkg  toutes les détections fusionnées (doublons en limite de commune retirés)
     Reprise : relancer la même commande. Une commune qui a déjà son detections_<INSEE>.gpkg est sautée.
-    Rien n'est écrit en base. Le contrôle dans QGIS reste à faire, commune par commune.
+    Rien n'est écrit en base.
+
+    Après la détection : contrôler detections_<territoire>.gpkg dans QGIS (champ controle), puis relancer
+    la même commande avec -Dessiner. Le dessin se fait en une fois sur tout le territoire : avec l'ortho IGN,
+    les orthos des communes sont assemblées dans une ortho virtuelle (ortho_<territoire>.vrt).
+    Résultat : contours_<territoire>.gpkg (couche rectangles).
 
 .EXAMPLE
     .\lancer_territoire.ps1 -Communes 17219                        # une commune
     .\lancer_territoire.ps1 -Epci 200041614                        # CC Aunis Sud (24 communes)
     .\lancer_territoire.ps1 -Epci 200041614 -Estimer               # compte les requêtes WMS, sans rien télécharger
     .\lancer_territoire.ps1 -Epci 200041614 -SupprimerOrtho        # efface chaque ortho après sa détection (place disque)
+    .\lancer_territoire.ps1 -Epci 200041614 -Dessiner              # après le contrôle : dessin des passages
+    .\lancer_territoire.ps1 -Epci 200041614 -Ortho "D:\ortho\mon_ortho_10cm.tif"            # cas B : votre ortho 10 cm
+    .\lancer_territoire.ps1 -Epci 200041614 -Ortho "D:\ortho\mon_ortho_10cm.tif" -Dessiner  # cas B, dessin
 #>
 [CmdletBinding()]
 param(
@@ -30,8 +40,15 @@ param(
     [string]$Communes = "",
     [string]$Epci = "",
     [string]$Departement = "",
-    # Modèle de détection (défaut : passages-detection-ign20cm-v1, fait pour l'ortho IGN 20 cm agrandie)
+    # Cas B : votre ortho à 10 cm en Lambert 93 (GeoTIFF, COG ou VRT). Vide = ortho IGN téléchargée (cas A)
+    [string]$Ortho = "",
+    # Modèle de détection (défaut : passages-detection-ign20cm-v1 pour l'ortho IGN, passages-detection-10cm-v1 avec -Ortho)
     [string]$Modele = "",
+    # Après le contrôle dans QGIS : dessiner les passages du fichier fusionné (pas de nouvelle détection)
+    [switch]$Dessiner,
+    # Dessin : modèle de dessin (défaut : passages-dessin-10cm-v1) et valeurs du champ controle gardées
+    [string]$ModeleSeg = "",
+    [string]$Garder = "passage",
     # Confiance minimale (0,35 = réglage testé sur le bassin de Marennes)
     [double]$Seuil = 0.35,
     # Ne pas comparer à OSM (Overpass)
@@ -42,6 +59,9 @@ param(
     [switch]$Estimer,
     # Nombre de lancements de l'ortho au plus, si le flux laisse des blocs en échec
     [int]$EssaisOrtho = 3,
+    # Couche WMS de l'IGN (défaut de lancer_ortho_ign.ps1 : BD ORTHO 2024) et requêtes en parallèle
+    [string]$Couche = "",
+    [int]$Fils = 0,
     [string]$Distro = "Ubuntu",
     [string]$Venv = "~/venv-passages"
 )
@@ -65,15 +85,28 @@ if ($Communes)    { $Communes = $Communes -replace '\s', ''; $nom = "communes_" 
 if ($Epci)        { $nom = "epci_$Epci" }
 if ($Departement) { $nom = "dep_$Departement" }
 if ($nom.Length -gt 60) { $nom = $nom.Substring(0, 60) }   # longue liste de communes : nom raccourci
-
-# Modèle par défaut : nom de la version publiée (telecharger_modeles.ps1), sinon rangement interne (weights\best.pt)
-if (-not $Modele) {
-    $Modele = Join-Path $PSScriptRoot "modeles\passages-detection-ign20cm-v1.pt"
-    $interne = Join-Path $PSScriptRoot "modeles\ign20_c\weights\best.pt"
-    if (-not (Test-Path $Modele) -and (Test-Path $interne)) { $Modele = $interne }
+if ($Ortho) {
+    if (-not (Test-Path $Ortho)) { Write-Host "Ortho introuvable : $Ortho" -ForegroundColor Red; exit 1 }
+    $Ortho = (Resolve-Path $Ortho).Path
+    $nom += "_ortho10cm"   # résultats du cas B à part de ceux de l'ortho IGN
 }
-if (-not $Estimer -and -not (Test-Path $Modele)) {
-    Write-Host "Modèle introuvable : $Modele" -ForegroundColor Red
+
+# Cherche un modèle : nom de la version publiée (telecharger_modeles.ps1), sinon rangement interne (weights\best.pt)
+function Find-Modele([string]$public, [string]$interne) {
+    $a = Join-Path $PSScriptRoot "modeles\$public"
+    $b = Join-Path $PSScriptRoot "modeles\$interne\weights\best.pt"
+    if (-not (Test-Path $a) -and (Test-Path $b)) { return $b }
+    return $a
+}
+
+if (-not $Modele) {
+    if ($Ortho) { $Modele = Find-Modele "passages-detection-10cm-v1.pt" "oleron_c" }
+    else        { $Modele = Find-Modele "passages-detection-ign20cm-v1.pt" "ign20_c" }
+}
+if (-not $ModeleSeg) { $ModeleSeg = Find-Modele "passages-dessin-10cm-v1.pt" "oleron_seg4" }
+$modeleUtile = if ($Dessiner) { $ModeleSeg } else { $Modele }
+if (-not $Estimer -and -not (Test-Path $modeleUtile)) {
+    Write-Host "Modèle introuvable : $modeleUtile" -ForegroundColor Red
     Write-Host "Modèles non téléchargés ? Lancer .\telecharger_modeles.ps1" -ForegroundColor Yellow; exit 1
 }
 
@@ -107,6 +140,40 @@ function Write-Suivi([string]$insee, [string]$commune, [string]$statut, [string]
 
 # Durée lisible (h:mm:ss) pour le bilan
 function Format-Duree([TimeSpan]$d) { return "{0}:{1:mm\:ss}" -f [math]::Floor($d.TotalHours), $d }
+
+# --- Mode -Dessiner : dessin des passages contrôlés du fichier fusionné, puis arrêt
+if ($Dessiner) {
+    $chronoDessin = [System.Diagnostics.Stopwatch]::StartNew()
+    $fusion = Join-Path $dossier "detections_$nom.gpkg"
+    if (-not (Test-Path $fusion)) {
+        Write-Host "Fichier fusionné introuvable : $fusion. Lancer d'abord la même commande sans -Dessiner." -ForegroundColor Red; exit 1
+    }
+    # Ortho à lire : la vôtre (cas B), sinon les orthos IGN des communes assemblées en une ortho virtuelle
+    $orthoDessin = $Ortho
+    if (-not $orthoDessin) {
+        if (-not (Test-Path $liste)) { Write-Host "Liste des communes absente : $liste" -ForegroundColor Red; exit 1 }
+        $orthos = Import-Csv -Path $liste -Delimiter ';' -Encoding UTF8 | ForEach-Object {
+            Join-Path $PSScriptRoot "sorties_ign\$($_.code_insee)\ortho_$($_.code_insee)_10cm.tif" } | Where-Object { Test-Path $_ }
+        if (-not $orthos) { Write-Host "Aucune ortho de commune dans sorties_ign\ (effacées par -SupprimerOrtho ?)." -ForegroundColor Red; exit 1 }
+        $orthoDessin = Join-Path $dossier "ortho_$nom.vrt"
+        $orthosWsl = ($orthos | ForEach-Object { "'" + (Convert-VersWsl $_) + "'" }) -join " "
+        Write-Host "`n=== Ortho virtuelle ($(@($orthos).Count) communes) ===" -ForegroundColor Cyan
+        wsl -d $Distro -- bash -lc "source $Venv/bin/activate && python '$(Convert-VersWsl (Join-Path $PSScriptRoot 'assembler_orthos.py'))' --orthos $orthosWsl --sortie '$(Convert-VersWsl $orthoDessin)'"
+        if ($LASTEXITCODE -ne 0) { Write-Host "Assemblage des orthos : échec." -ForegroundColor Red; exit 1 }
+    }
+    Write-Host "`n=== Dessin des passages ($nom) ===" -ForegroundColor Cyan
+    $debutDessin = Get-Date
+    $argsDessin = @{ Etape = "Contours"; Detections = $fusion; ModeleSeg = $ModeleSeg; Ortho = $orthoDessin; Garder = $Garder; Distro = $Distro; Venv = $Venv }
+    & (Join-Path $PSScriptRoot "lancer_yolo.ps1") @argsDessin
+    if ($LASTEXITCODE -ne 0) { Write-Host "Dessin : échec (code $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
+    $nouveau = Get-ChildItem -Path (Join-Path $PSScriptRoot "sorties_yolo\contours") -Filter "contours_*.gpkg" -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $debutDessin } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $nouveau) { Write-Host "Fichier de dessin introuvable dans sorties_yolo\contours\." -ForegroundColor Red; exit 1 }
+    $contours = Join-Path $dossier "contours_$nom.gpkg"
+    Copy-Item $nouveau.FullName $contours -Force
+    Write-Host ("`nDessin terminé en {0:hh\:mm\:ss} : {1} (couche rectangles)" -f $chronoDessin.Elapsed, $contours) -ForegroundColor Green
+    exit 0
+}
 
 $chronoTotal = [System.Diagnostics.Stopwatch]::StartNew()
 $chronoVoirie = [System.Diagnostics.Stopwatch]::new()
@@ -148,28 +215,35 @@ foreach ($c in $communesTerritoire) {
         $bilan.echec++; continue
     }
 
-    # 2. Ortho IGN (relancée si des blocs restent en échec)
-    Write-Host "`n=== $tete : ortho IGN ===" -ForegroundColor Cyan
+    # 2. Ortho IGN (relancée si des blocs restent en échec) ; cas B : votre ortho, rien à télécharger
     $ortho = Join-Path $PSScriptRoot "sorties_ign\$insee\ortho_$($insee)_10cm.tif"
-    $argsOrtho = @{ Commune = $insee; Voirie = $voirie; Sortie = $ortho; Distro = $Distro; Venv = $Venv }
-    if ($Estimer) { $argsOrtho.Estimer = $true }
     $complete = $false
-    $debutOrtho = $chronoOrtho.Elapsed
-    $chronoOrtho.Start()
-    for ($essai = 1; $essai -le $EssaisOrtho; $essai++) {
-        $stats.essaisOrtho++
-        if ($essai -gt 1) { $stats.relancesOrtho++ }
-        # On garde le texte affiché pour repérer « Incomplet » (ortho_ign.py rend 0 même dans ce cas).
-        # 6>&1 : on capte les Write-Host, pas les erreurs (sous PowerShell 5.1, rediriger les erreurs
-        # de WSL ferait s'arrêter les lanceurs au premier avertissement Python).
-        & (Join-Path $PSScriptRoot "lancer_ortho_ign.ps1") @argsOrtho 6>&1 | Tee-Object -Variable sortieOrtho | Out-Host
-        $codeOrtho = $LASTEXITCODE
-        $incomplet = ($sortieOrtho | Out-String) -match "Incomplet :"
-        if ($codeOrtho -eq 0 -and -not $incomplet) { $complete = $true; break }
-        Write-Host "$tete : ortho incomplète (essai $essai/$EssaisOrtho)" -ForegroundColor Yellow
+    $dureeOrtho = [TimeSpan]::Zero
+    if ($Ortho) { $ortho = $Ortho; $complete = $true }
+    if ($Ortho -and $Estimer) { continue }
+    if (-not $Ortho) {
+        Write-Host "`n=== $tete : ortho IGN ===" -ForegroundColor Cyan
+        $argsOrtho = @{ Commune = $insee; Voirie = $voirie; Sortie = $ortho; Distro = $Distro; Venv = $Venv }
+        if ($Couche) { $argsOrtho.Couche = $Couche }
+        if ($Fils)   { $argsOrtho.Fils = $Fils }
+        if ($Estimer) { $argsOrtho.Estimer = $true }
+        $debutOrtho = $chronoOrtho.Elapsed
+        $chronoOrtho.Start()
+        for ($essai = 1; $essai -le $EssaisOrtho; $essai++) {
+            $stats.essaisOrtho++
+            if ($essai -gt 1) { $stats.relancesOrtho++ }
+            # On garde le texte affiché pour repérer « Incomplet » (ortho_ign.py rend 0 même dans ce cas).
+            # 6>&1 : on capte les Write-Host, pas les erreurs (sous PowerShell 5.1, rediriger les erreurs
+            # de WSL ferait s'arrêter les lanceurs au premier avertissement Python).
+            & (Join-Path $PSScriptRoot "lancer_ortho_ign.ps1") @argsOrtho 6>&1 | Tee-Object -Variable sortieOrtho | Out-Host
+            $codeOrtho = $LASTEXITCODE
+            $incomplet = ($sortieOrtho | Out-String) -match "Incomplet :"
+            if ($codeOrtho -eq 0 -and -not $incomplet) { $complete = $true; break }
+            Write-Host "$tete : ortho incomplète (essai $essai/$EssaisOrtho)" -ForegroundColor Yellow
     }
     $chronoOrtho.Stop()
     $dureeOrtho = $chronoOrtho.Elapsed - $debutOrtho
+    }
     if ($Estimer) { continue }
     if (-not $complete) {
         Write-Suivi $insee $c.commune "echec_ortho" "" "ortho incomplète après $EssaisOrtho essais : relancer" $chrono.Elapsed $dureeOrtho
@@ -206,7 +280,7 @@ foreach ($c in $communesTerritoire) {
     Write-Host "$tete : $nbDet détections -> $resultat" -ForegroundColor Green
     Write-Suivi $insee $c.commune "ok" $nbDet "$($nouveau.Name)" $chrono.Elapsed $dureeOrtho $dureeDet
     $bilan.ok++
-    if ($SupprimerOrtho) { Remove-Item $ortho, ($ortho -replace '\.tif$', '.suivi.json') -ErrorAction SilentlyContinue }
+    if ($SupprimerOrtho -and -not $Ortho) { Remove-Item $ortho, ($ortho -replace '\.tif$', '.suivi.json') -ErrorAction SilentlyContinue }
 }
 
 # --- 4. Fusion de toutes les détections du territoire en un seul fichier (contrôle QGIS)
@@ -260,5 +334,8 @@ Write-Host ""
 $lignes | ForEach-Object { Write-Host $_ -ForegroundColor Green }
 if (-not $Estimer) {
     $lignes | Set-Content -Path (Join-Path $dossier ("bilan_{0}.txt" -f (Get-Date -Format "yyyyMMdd_HHmmss"))) -Encoding UTF8
+}
+if (-not $Estimer) {
+    Write-Host "`nÉtape suivante : contrôler detections_$nom.gpkg dans QGIS (champ controle), puis relancer la même commande avec -Dessiner." -ForegroundColor Cyan
 }
 if ($bilan.echec) { Write-Host "Relancer la même commande pour reprendre les communes en échec (voir suivi_territoire.csv)." -ForegroundColor Yellow; exit 2 }

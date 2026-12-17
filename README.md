@@ -17,7 +17,7 @@ utiliser QGIS et lancer une commande dans PowerShell. Les mots techniques sont e
 2. [Ce que contient le dépôt](#2-ce-que-contient-le-dépôt)
 3. [Matériel nécessaire](#3-matériel-nécessaire)
 4. [Installer (une fois par poste)](#4-installer-une-fois-par-poste)
-5. [Trouver les passages d'une commune](#5-trouver-les-passages-dune-commune)
+5. [Trouver et dessiner les passages](#5-trouver-et-dessiner-les-passages)
 6. [Contrôler dans QGIS](#6-contrôler-dans-qgis)
 7. [Résultats obtenus et limites](#7-résultats-obtenus-et-limites)
 8. [Aller plus loin : réentraîner](#8-aller-plus-loin--réentraîner)
@@ -149,79 +149,125 @@ wsl -d Ubuntu -- bash -lc "source ~/venv-passages/bin/activate && python -c 'imp
 La première commande installe [Ultralytics](https://docs.ultralytics.com/) (et PyTorch avec lui), ONNX et ONNX Runtime.
 La seconde doit afficher `True` : la carte graphique est alors bien vue. Sinon, revoir l'étape 4.1.
 
-## 5. Trouver les passages d'une commune
+## 5. Trouver et dessiner les passages
 
 Toutes les commandes se lancent dans PowerShell, **depuis le dossier du dépôt** (`cd C:\passages`).
-Les résultats sont écrits dans `sorties_yolo\`, à côté des scripts. Chaque fichier porte la date et l'heure du lancement.
+Une seule commande fait presque tout : `lancer_territoire.ps1`. Elle se lance deux fois, avec un contrôle dans QGIS entre les deux.
 
-Deux cas, selon l'image dont vous disposez.
-
-### Cas A : avec l'ortho IGN 20 cm (le plus simple)
-
-Rien à préparer : la chaîne télécharge elle-même la voirie de la [BD TOPO](https://geoservices.ign.fr/bdtopo)
-et l'ortho de l'IGN sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms).
-Il suffit du **code INSEE** de la commune : 5 caractères, à ne pas confondre avec le code postal
-(il figure par exemple sur la fiche Wikipédia de la commune).
-
-#### En une commande (recommandé)
-
-`lancer_territoire.ps1` fait tout d'affilée : voirie, ortho le long des routes, puis détection.
+### 5.1 En trois temps : lancer, contrôler, dessiner
 
 ```powershell
-# 0. Votre code INSEE (17219 = Marennes-Hiers-Brouage, à remplacer)
-$insee = "17219"
+# 1. Lancer : voirie, ortho, puis détection des passages (exemple : la commune de Marennes-Hiers-Brouage)
+.\lancer_territoire.ps1 -Communes 17219
 
-# 1. Facultatif : compter ce qu'il faudrait télécharger, sans télécharger l'ortho (quelques secondes)
-.\lancer_territoire.ps1 -Communes $insee -Estimer
+# 2. Contrôler dans QGIS (partie 6) le fichier affiché à la fin :
+#    sorties_territoire\communes_17219\detections_communes_17219.gpkg
 
-# 2. Voirie, ortho et détection (environ 15 à 20 min pour une commune)
-.\lancer_territoire.ps1 -Communes $insee
-
-# 3. Contrôler dans QGIS (partie 6) le fichier sorties_territoire\communes_<code>\detections_<code>.gpkg
-
-# 4. Dessiner les passages contrôlés
-.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_territoire\communes_${insee}\detections_${insee}.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\${insee}\ortho_${insee}_10cm.tif"
+# 3. Dessiner les passages contrôlés : la même commande, avec -Dessiner
+.\lancer_territoire.ps1 -Communes 17219 -Dessiner
 ```
 
-La première ligne range le code dans une variable `$insee` : changez seulement cette ligne. Gardez la même fenêtre
-PowerShell du début à la fin (la variable est perdue si on la ferme ; il suffit alors de relancer la première ligne).
+Le résultat final est `sorties_territoire\communes_17219\contours_communes_17219.gpkg`, couche `rectangles` :
+un rectangle par passage (voir la partie 6).
 
-**Plusieurs communes, une intercommunalité ou un département** : même commande, avec un autre territoire.
+Pour une commune, l'étape 1 prend environ 15 min de téléchargement [8] puis quelques minutes de détection.
+En cas de coupure, relancer **la même commande** : le travail déjà fait est gardé.
+
+### 5.2 Choisir le territoire
+
+Le territoire se donne d'une de ces façons, à l'étape 1 comme à l'étape 3 (garder la même) :
+
+| Territoire | Option | Exemple |
+|---|---|---|
+| une commune | `-Communes` et son code INSEE (5 caractères, à ne pas confondre avec le code postal) | `-Communes 17219` |
+| plusieurs communes | `-Communes` et les codes séparés par des virgules | `-Communes "17219,17058"` |
+| une intercommunalité | `-Epci` et son code SIREN (9 chiffres) | `-Epci 241700699` (CC du Bassin de Marennes) |
+| un département | `-Departement` et son numéro | `-Departement 17` |
+
+Le code INSEE et le code SIREN figurent par exemple sur la fiche Wikipédia de la commune ou de l'intercommunalité.
+La voirie, téléchargée en premier, affiche le nom de l'intercommunalité et la liste des communes : vérifiez-les.
+
+Les communes sont traitées une par une : une commune en échec n'arrête pas les autres. À la fin, toutes les détections
+sont regroupées dans un seul fichier, `detections_<territoire>.gpkg`, avec la colonne `code_insee`. Un passage en limite
+de deux communes peut être trouvé deux fois (la voirie de chaque commune déborde de 50 m) : la boîte la moins sûre est retirée.
+Le dessin se fait ensuite en une fois sur tout le territoire.
+
+Avant un grand territoire, l'option `-Estimer` compte ce qu'il faudrait télécharger, sans télécharger l'ortho :
+`.\lancer_territoire.ps1 -Epci 241700699 -Estimer`. Pour la Charente-Maritime entière, la voirie seule
+(462 communes, 189 368 tronçons) a pris environ 31 min [12] ; l'ortho est bien plus longue.
+
+### 5.3 Choisir l'image
+
+**Cas A : l'ortho IGN 20 cm (par défaut, rien à fournir).** La chaîne télécharge elle-même la voirie de la
+[BD TOPO](https://geoservices.ign.fr/bdtopo) et l'ortho de l'IGN sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms),
+le long des routes, et l'agrandit à 10 cm. Modèles utilisés : `passages-detection-ign20cm-v1` puis `passages-dessin-10cm-v1`.
+Pour le dessin, les orthos des communes sont assemblées en une ortho virtuelle (`ortho_<territoire>.vrt`, sans copie
+des images ; elle s'ouvre aussi dans QGIS).
+
+La couche IGN par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`), qui ne couvre que les départements
+photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par exemple `-Couche HR.ORTHOIMAGERY.ORTHOPHOTOS`
+(dernière ortho disponible). Le modèle n'a été testé que sur la BD ORTHO 2024 de Charente-Maritime.
+
+**Cas B : votre propre ortho à 10 cm.** Ajouter `-Ortho` avec son chemin, aux étapes 1 et 3 :
 
 ```powershell
-.\lancer_territoire.ps1 -Communes "17219,17058"   # plusieurs codes INSEE
-.\lancer_territoire.ps1 -Epci 241700699           # code SIREN de l'intercommunalité (9 chiffres), ici la CC du Bassin de Marennes
-.\lancer_territoire.ps1 -Departement 17           # tout un département
+.\lancer_territoire.ps1 -Communes 17219 -Ortho "D:\ortho\mon_ortho_10cm.tif"
+.\lancer_territoire.ps1 -Communes 17219 -Ortho "D:\ortho\mon_ortho_10cm.tif" -Dessiner
 ```
 
-Les communes sont traitées une par une. La détection d'une commune n'est lancée que si son ortho est complète :
-les blocs en échec sont redemandés automatiquement (3 lancements au plus), et une commune en échec n'arrête pas les autres.
-En cas de coupure, relancer **la même commande** : les communes déjà faites sont sautées.
+L'ortho doit être en Lambert 93 (EPSG:2154), à 10 cm (GeoTIFF, COG ou VRT), et couvrir le territoire. Rien n'est téléchargé
+à part la voirie BD TOPO. Modèles utilisés : `passages-detection-10cm-v1` puis `passages-dessin-10cm-v1`.
+Les résultats vont dans un dossier à part : `sorties_territoire\<territoire>_ortho10cm\`.
+Une ortho à une autre résolution (5 cm, 15 cm…) n'a pas été testée : il faut alors la rééchantillonner à 10 cm.
 
-Résultats dans `sorties_territoire\<territoire>\` (par exemple `communes_17219` ou `epci_241700699`) :
+### 5.4 Ce que produit la commande
 
-- `detections_<code INSEE>.gpkg` : les détections d'une commune, **à contrôler puis à dessiner** (étapes 3 et 4,
-  avec l'ortho `sorties_ign\<code INSEE>\ortho_<code INSEE>_10cm.tif`) ;
-- `detections_<territoire>.gpkg` : toutes les détections du territoire dans un seul fichier, avec la colonne `code_insee`,
-  pour avoir une vue d'ensemble. Un passage en limite de deux communes peut être trouvé deux fois (la voirie de chaque
-  commune déborde de 50 m) : la boîte la moins sûre est retirée. Le dessin, lui, se fait commune par commune
-  (il lit l'ortho d'une seule commune) ;
-- `suivi_territoire.csv` : statut, nombre de détections et durées par commune ;
-- `bilan_AAAAMMJJ_HHMMSS.txt` : le bilan affiché en fin de calcul (durées de la voirie, du téléchargement IGN,
-  de la détection et totale ; détections ; place prise par les orthos).
+Dans `sorties_territoire\<territoire>\` (par exemple `communes_17219` ou `epci_241700699`) :
 
-Options : `-Modele`, `-Seuil` (0,35 par défaut), `-SansOsm`, et `-SupprimerOrtho` pour effacer l'ortho de chaque commune
-après sa détection (place disque ; il faudra alors la retélécharger pour dessiner).
+| Fichier | Contenu |
+|---|---|
+| `detections_<territoire>.gpkg` | **à contrôler** : toutes les détections du territoire (couches `detections` et `osm_crossing`) |
+| `contours_<territoire>.gpkg` | **le résultat** (après `-Dessiner`) : couche `rectangles`, un rectangle par passage |
+| `detections_<code INSEE>.gpkg` | les détections d'une seule commune |
+| `suivi_territoire.csv` | statut, nombre de détections et durées, commune par commune |
+| `bilan_AAAAMMJJ_HHMMSS.txt` | le bilan affiché en fin de calcul : durées (voirie, téléchargement IGN, détection, totale), détections, place prise par les orthos |
+| `ortho_<territoire>.vrt` | cas A : l'ortho virtuelle qui sert au dessin |
 
-La voirie seule se récupère avec `lancer_voirie.ps1` (mêmes options de territoire ; `-Fusion` écrit en plus un fichier
-unique). Elle est rangée dans `voirie\bdtopo\voirie_<code INSEE>.gpkg`. Par défaut : les routes revêtues en service de la
+Les orthos des communes sont dans `sorties_ign\<code INSEE>\`, la voirie dans `voirie\bdtopo\`.
+
+Un fichier `detections_<territoire>.gpkg` déjà contrôlé n'est jamais écrasé : si l'on relance l'étape 1 (par exemple pour
+reprendre une commune en échec), la nouvelle fusion va dans `detections_<territoire>_nouveau.gpkg`.
+
+**Options utiles**
+
+| Option | Effet |
+|---|---|
+| `-Estimer` | compte ce qu'il faudrait télécharger, sans télécharger l'ortho |
+| `-Seuil 0.5` | confiance minimale des détections (0,35 par défaut) : plus haut, moins de faux mais plus d'oublis |
+| `-SansOsm` | ne compare pas aux passages d'OpenStreetMap |
+| `-Garder "passage,passage découpé"` | au dessin, garde aussi les passages notés `passage découpé` (seulement `passage` par défaut) |
+| `-SupprimerOrtho` | efface l'ortho de chaque commune après sa détection (place disque). Le dessin du cas A en a besoin : ne pas l'utiliser si l'on dessine ensuite |
+| `-Couche`, `-Fils 2` | cas A : autre couche IGN ; moins de requêtes en parallèle si le flux sature |
+| `-Modele`, `-ModeleSeg` | autres modèles de détection ou de dessin (fichiers `.pt`) |
+
+**Blocs en échec (cas A).** L'ortho est téléchargée par blocs de 204,8 m. Si le flux de l'IGN laisse des blocs en échec,
+l'ortho de la commune est relancée automatiquement (3 fois au plus) ; la détection n'est lancée que sur une ortho complète.
+Si une commune reste en échec, `suivi_territoire.csv` l'indique : relancer la même commande plus tard.
+
+### 5.5 La voirie seule
+
+`lancer_voirie.ps1` récupère seulement la voirie (mêmes options de territoire ; `-Fusion` écrit en plus un fichier unique).
+Elle est rangée dans `voirie\bdtopo\voirie_<code INSEE>.gpkg`. Par défaut : les routes revêtues en service de la
 BD TOPO (natures « Route à 1 chaussée », « Route à 2 chaussées », « Rond-point », « Bretelle », « Type autoroutier »)
 qui touchent la commune, à 50 m près. `-Natures tout` garde aussi chemins et sentiers.
-Pour la Charente-Maritime entière (462 communes, 189 368 tronçons), la voirie a pris environ 31 min [12].
 
-#### Étape par étape (pour comprendre ou reprendre une étape)
+### 5.6 Étape par étape, pour une commune
 
-Les mêmes opérations, lancées une à une pour une commune. Les fichiers vont alors dans `sorties_ign\` et `sorties_yolo\`.
+Les mêmes opérations, lancées une à une. Utile pour comprendre la chaîne ou reprendre une seule étape.
+Les fichiers vont alors dans `sorties_ign\` et `sorties_yolo\`, avec la date et l'heure du lancement dans leur nom.
+
+**Cas A (ortho IGN).** La première ligne range le code INSEE dans une variable `$insee` : changez seulement cette ligne.
+Gardez la même fenêtre PowerShell du début à la fin (la variable est perdue si on la ferme).
 
 ```powershell
 # 0. Votre code INSEE (17219 = Marennes-Hiers-Brouage, à remplacer)
@@ -262,14 +308,8 @@ Options utiles de `lancer_ortho_ign.ps1` : `-Estimer` (compte ce qu'il faudrait 
 `-Voirie "ma_voirie.gpkg"` (votre propre voirie), `-Emprise "xmin,ymin,xmax,ymax"` (essai sur un quartier, en Lambert 93).
 Détail : [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
 
-La couche IGN par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`), qui ne couvre que les départements
-photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par exemple `HR.ORTHOIMAGERY.ORTHOPHOTOS`
-(dernière ortho disponible). Le modèle n'a été testé que sur la BD ORTHO 2024 de Charente-Maritime.
-
-### Cas B : avec votre propre ortho à 10 cm
-
-Il faut une ortho en GeoTIFF à 10 cm, en Lambert 93, et un export des tronçons de voirie de la commune en GeoPackage
-(depuis QGIS : clic droit sur la couche, « Exporter », « Sauvegarder les entités sous… »).
+**Cas B (votre ortho à 10 cm).** Il faut aussi un GeoPackage des tronçons de voirie de la commune : celui de
+`lancer_voirie.ps1`, ou un export depuis QGIS (clic droit sur la couche, « Exporter », « Sauvegarder les entités sous… »).
 
 ```powershell
 # 1. Trouver les passages
@@ -281,9 +321,7 @@ Il faut une ortho en GeoTIFF à 10 cm, en Lambert 93, et un export des tronçons
 .\lancer_yolo.ps1 -Etape Contours -Detections "sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "mon_ortho_10cm.tif"
 ```
 
-Une ortho à une autre résolution (5 cm, 15 cm…) n'a pas été testée : il faut alors la rééchantillonner à 10 cm.
-
-### Sans la chaîne : directement dans QGIS
+### 5.7 Sans la chaîne : directement dans QGIS
 
 Les fichiers `.onnx` des deux modèles de détection s'ouvrent dans l'extension QGIS
 [Deepness](https://plugins.qgis.org/plugins/deepness/) ([documentation](https://qgis-plugin-deepness.readthedocs.io/)) :
@@ -292,7 +330,8 @@ En revanche, on n'a ni le dessin des passages ni la comparaison avec OSM.
 
 ## 6. Contrôler dans QGIS
 
-L'étape « trouver » produit `sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg`. Couche à ouvrir : `detections`
+Fichier à ouvrir : `sorties_territoire\<territoire>\detections_<territoire>.gpkg` (ou, en étape par étape,
+`sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpkg`). Couche : `detections`
 (une boîte par passage supposé, champ `confiance`). La couche `osm_crossing` montre les passages connus d'OSM, et le champ
 `statut_osm` dit si la boîte en est proche (`confirme_osm`) ou non (`a_verifier`).
 
@@ -302,7 +341,8 @@ L'étape « trouver » produit `sorties_yolo\detections\yolo_AAAAMMJJ_HHMMSS.gpk
 3. Astuce : trier par `confiance`. Au-dessus de 0,75, tout était juste dans nos tests.
 4. Enregistrer, puis **fermer la couche** dans QGIS avant de lancer le dessin (le fichier serait verrouillé).
 
-Le dessin produit `sorties_yolo\contours\contours_AAAAMMJJ_HHMMSS.gpkg`. **La couche à utiliser est `rectangles`** :
+Le dessin (`-Dessiner`) produit `sorties_territoire\<territoire>\contours_<territoire>.gpkg` (en étape par étape :
+`sorties_yolo\contours\contours_AAAAMMJJ_HHMMSS.gpkg`). **La couche à utiliser est `rectangles`** :
 un rectangle par passage, avec `largeur_m` et `longueur_m`. Le champ `methode` dit comment il a été dessiné :
 `yoloseg` (par le modèle, presque toujours bon) ou `boite` (le modèle n'a rien dessiné, on a gardé la boîte : à reprendre à la main).
 Par défaut, seules les boîtes `passage` sont dessinées ; ajouter `-Garder "passage,passage découpé"` pour garder aussi les autres.
@@ -310,7 +350,7 @@ Par défaut, seules les boîtes `passage` sont dessinées ; ajouter `-Garder "pa
 Une option : `lancer_zones_5m.ps1` trace ensuite les zones de 5 m en amont des passages, où le stationnement est interdit
 (article L. 118-5-1 du [code de la voirie routière](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006070667), issu de la
 [loi d'orientation des mobilités du 24 décembre 2019](https://www.vie-publique.fr/loi/20809-loi-du-24-decembre-2019-dorientation-des-mobilites-lom)).
-Exemple : `.\lancer_zones_5m.ps1 -Passages "sorties_yolo\contours\contours_AAAAMMJJ_HHMMSS.gpkg"`.
+Exemple : `.\lancer_zones_5m.ps1 -Passages "sorties_territoire\communes_17219\contours_communes_17219.gpkg"`.
 
 ## 7. Résultats obtenus et limites
 
