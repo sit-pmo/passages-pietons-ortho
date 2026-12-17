@@ -175,7 +175,8 @@ $insee = "17219"
 #    en cas de coupure, relancer la même commande : le travail fait est gardé)
 .\lancer_ortho_ign.ps1 -Commune $insee
 
-# 2. Trouver les passages (quelques minutes)
+# 2. Trouver les passages (quelques minutes). Seulement quand l'étape 1 a fini par « GeoTIFF : … » sans « Incomplet » :
+#    sorties_ign\ contient alors ortho_<code>_10cm.tif et voirie_<code>.gpkg
 .\lancer_yolo.ps1 -Etape Detecter -Modele "modeles\passages-detection-ign20cm-v1.pt" -Ortho "sorties_ign\ortho_${insee}_10cm.tif" -Voirie "sorties_ign\voirie_${insee}.gpkg" -Seuil 0.35
 
 # 3. Contrôler dans QGIS : voir la partie 6
