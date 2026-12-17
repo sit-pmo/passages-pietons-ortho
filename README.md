@@ -124,6 +124,11 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 Get-ChildItem *.ps1 | Unblock-File
 ```
 
+À refaire à chaque fois qu'un script est téléchargé à nouveau (nouvelle version du zip, par exemple).
+Si le message « n'est pas signé numériquement » persiste, le poste a sans doute une règle imposée par son administrateur.
+On peut alors lancer chaque script ainsi, sans changer les réglages :
+`powershell -ExecutionPolicy Bypass -File .\telecharger_modeles.ps1` (même chose pour les autres `.ps1`, avec leurs options à la suite).
+
 **4.6 Télécharger les modèles.** Les modèles (les fichiers qui « savent » reconnaître les passages) ne sont pas
 dans le zip du code : ils sont trop lourds pour Git et sont joints à la [version publiée](../../releases).
 Une commande les télécharge, vérifie qu'ils sont complets et les range dans `modeles\` :
