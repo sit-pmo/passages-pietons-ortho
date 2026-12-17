@@ -158,14 +158,70 @@ Deux cas, selon l'image dont vous disposez.
 
 ### Cas A : avec l'ortho IGN 20 cm (le plus simple)
 
-Rien à préparer : la chaîne télécharge elle-même l'ortho de l'IGN et la voirie de la
-[BD TOPO](https://geoservices.ign.fr/bdtopo) sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms).
+Rien à préparer : la chaîne télécharge elle-même la voirie de la [BD TOPO](https://geoservices.ign.fr/bdtopo)
+et l'ortho de l'IGN sur les flux de la [Géoplateforme](https://data.geopf.fr/wms-r/wms).
 Il suffit du **code INSEE** de la commune : 5 caractères, à ne pas confondre avec le code postal
 (il figure par exemple sur la fiche Wikipédia de la commune).
 
-**Les commandes ci-dessous prennent Marennes-Hiers-Brouage (`17219`) comme exemple.** La première ligne range le code
-dans une variable `$insee` : changez seulement cette ligne, et toutes les commandes suivantes utiliseront votre commune.
-Gardez la même fenêtre PowerShell du début à la fin (la variable est perdue si on la ferme ; il suffit alors de relancer la première ligne).
+#### En une commande (recommandé)
+
+`lancer_territoire.ps1` fait tout d'affilée : voirie, ortho le long des routes, puis détection.
+
+```powershell
+# 0. Votre code INSEE (17219 = Marennes-Hiers-Brouage, à remplacer)
+$insee = "17219"
+
+# 1. Facultatif : compter ce qu'il faudrait télécharger, sans télécharger l'ortho (quelques secondes)
+.\lancer_territoire.ps1 -Communes $insee -Estimer
+
+# 2. Voirie, ortho et détection (environ 15 à 20 min pour une commune)
+.\lancer_territoire.ps1 -Communes $insee
+
+# 3. Contrôler dans QGIS (partie 6) le fichier sorties_territoire\communes_<code>\detections_<code>.gpkg
+
+# 4. Dessiner les passages contrôlés
+.\lancer_yolo.ps1 -Etape Contours -Detections "sorties_territoire\communes_${insee}\detections_${insee}.gpkg" -ModeleSeg "modeles\passages-dessin-10cm-v1.pt" -Ortho "sorties_ign\${insee}\ortho_${insee}_10cm.tif"
+```
+
+La première ligne range le code dans une variable `$insee` : changez seulement cette ligne. Gardez la même fenêtre
+PowerShell du début à la fin (la variable est perdue si on la ferme ; il suffit alors de relancer la première ligne).
+
+**Plusieurs communes, une intercommunalité ou un département** : même commande, avec un autre territoire.
+
+```powershell
+.\lancer_territoire.ps1 -Communes "17219,17058"   # plusieurs codes INSEE
+.\lancer_territoire.ps1 -Epci 241700699           # code SIREN de l'intercommunalité (9 chiffres), ici la CC du Bassin de Marennes
+.\lancer_territoire.ps1 -Departement 17           # tout un département
+```
+
+Les communes sont traitées une par une. La détection d'une commune n'est lancée que si son ortho est complète :
+les blocs en échec sont redemandés automatiquement (3 lancements au plus), et une commune en échec n'arrête pas les autres.
+En cas de coupure, relancer **la même commande** : les communes déjà faites sont sautées.
+
+Résultats dans `sorties_territoire\<territoire>\` (par exemple `communes_17219` ou `epci_241700699`) :
+
+- `detections_<code INSEE>.gpkg` : les détections d'une commune, **à contrôler puis à dessiner** (étapes 3 et 4,
+  avec l'ortho `sorties_ign\<code INSEE>\ortho_<code INSEE>_10cm.tif`) ;
+- `detections_<territoire>.gpkg` : toutes les détections du territoire dans un seul fichier, avec la colonne `code_insee`,
+  pour avoir une vue d'ensemble. Un passage en limite de deux communes peut être trouvé deux fois (la voirie de chaque
+  commune déborde de 50 m) : la boîte la moins sûre est retirée. Le dessin, lui, se fait commune par commune
+  (il lit l'ortho d'une seule commune) ;
+- `suivi_territoire.csv` : statut, nombre de détections et durées par commune ;
+- `bilan_AAAAMMJJ_HHMMSS.txt` : le bilan affiché en fin de calcul (durées de la voirie, du téléchargement IGN,
+  de la détection et totale ; détections ; place prise par les orthos).
+
+Options : `-Modele`, `-Seuil` (0,35 par défaut), `-SansOsm`, et `-SupprimerOrtho` pour effacer l'ortho de chaque commune
+après sa détection (place disque ; il faudra alors la retélécharger pour dessiner).
+
+La voirie seule se récupère avec `lancer_voirie.ps1` (mêmes options de territoire ; `-Fusion` écrit en plus un fichier
+unique). Elle est rangée dans `voirie\bdtopo\voirie_<code INSEE>.gpkg`. Par défaut : les routes revêtues en service de la
+BD TOPO (natures « Route à 1 chaussée », « Route à 2 chaussées », « Rond-point », « Bretelle », « Type autoroutier »)
+qui touchent la commune, à 50 m près. `-Natures tout` garde aussi chemins et sentiers.
+Pour la Charente-Maritime entière (462 communes, 189 368 tronçons), la voirie a pris environ 31 min [12].
+
+#### Étape par étape (pour comprendre ou reprendre une étape)
+
+Les mêmes opérations, lancées une à une pour une commune. Les fichiers vont alors dans `sorties_ign\` et `sorties_yolo\`.
 
 ```powershell
 # 0. Votre code INSEE (17219 = Marennes-Hiers-Brouage, à remplacer)
@@ -209,44 +265,6 @@ Détail : [docs/MODE_EMPLOI_ORTHO_IGN.md](docs/MODE_EMPLOI_ORTHO_IGN.md).
 La couche IGN par défaut est la BD ORTHO 2024 (`ORTHOIMAGERY.ORTHOPHOTOS2024`), qui ne couvre que les départements
 photographiés en 2024. Ailleurs, choisir une autre couche avec `-Couche`, par exemple `HR.ORTHOIMAGERY.ORTHOPHOTOS`
 (dernière ortho disponible). Le modèle n'a été testé que sur la BD ORTHO 2024 de Charente-Maritime.
-
-### Cas A, en une commande : plusieurs communes, un EPCI ou un département
-
-`lancer_territoire.ps1` enchaîne tout le cas A, commune par commune : voirie BD TOPO, ortho IGN, puis détection.
-La détection d'une commune n'est lancée que si son ortho est complète. Les blocs en échec sont redemandés
-automatiquement (3 lancements au plus), et une commune en échec n'arrête pas les autres.
-
-```powershell
-# D'abord, compter ce qu'il faudrait télécharger (la voirie est téléchargée, l'ortho seulement comptée)
-.\lancer_territoire.ps1 -Epci 241700699 -Estimer
-
-# Puis tout lancer (exemple : CC du Bassin de Marennes, 6 communes)
-.\lancer_territoire.ps1 -Epci 241700699
-```
-
-Le territoire se donne d'une de ces trois façons : `-Communes "17219,17058"` (codes INSEE),
-`-Epci 241700699` (code SIREN de l'intercommunalité, 9 chiffres) ou `-Departement 17`.
-
-Résultats dans `sorties_territoire\<territoire>\` :
-
-- `detections_<code INSEE>.gpkg` : un fichier par commune (le même que l'étape 2 ci-dessus) ;
-- `detections_<territoire>.gpkg` : toutes les détections du territoire en un seul fichier, avec la colonne `code_insee`,
-  à contrôler puis à dessiner de la même façon. Un passage en limite de deux communes peut être trouvé deux fois
-  (la voirie de chaque commune déborde de 50 m) : la boîte la moins sûre est alors retirée ;
-- `suivi_territoire.csv` : statut, nombre de détections et durées par commune ;
-- `bilan_AAAAMMJJ_HHMMSS.txt` : le bilan affiché en fin de calcul (durées de la voirie, du téléchargement IGN,
-  de la détection et totale ; détections du lancement et du fichier fusionné ; place prise par les orthos).
-
-En cas de coupure, relancer **la même commande** : les communes déjà faites sont sautées, et le fichier fusionné est refait.
-
-Options : `-Modele`, `-Seuil` (0,35 par défaut), `-SansOsm`, et `-SupprimerOrtho` pour effacer l'ortho de chaque commune
-après sa détection (place disque).
-
-La voirie seule se récupère avec `lancer_voirie.ps1` (mêmes options de territoire ; `-Fusion` écrit en plus un fichier
-unique). Elle est rangée dans `voirie\bdtopo\voirie_<code INSEE>.gpkg`. Par défaut : les routes revêtues en service de la
-BD TOPO (natures « Route à 1 chaussée », « Route à 2 chaussées », « Rond-point », « Bretelle », « Type autoroutier »)
-qui touchent la commune, à 50 m près. `-Natures tout` garde aussi chemins et sentiers.
-Pour la Charente-Maritime entière (462 communes, 189 368 tronçons), la voirie a pris environ 31 min [12].
 
 ### Cas B : avec votre propre ortho à 10 cm
 
