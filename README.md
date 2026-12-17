@@ -57,7 +57,7 @@ Aucune configuration plus petite n'a été essayée : les valeurs ci-dessous ne 
 
 | | Détection et dessin | Entraînement |
 |---|---|---|
-| Carte graphique | NVIDIA avec CUDA conseillée. Sur processeur seul : non testé | NVIDIA avec CUDA. Testé avec 16 Go de mémoire vidéo ; moins : non testé (réduire alors le lot, option `batch`) |
+| Carte graphique | NVIDIA avec CUDA conseillée. Sur processeur seul : non testé | NVIDIA avec CUDA. Testé avec 16 Go de mémoire vidéo ; moins : non testé (réduire alors le lot : option `--batch` de `yolo_passages.py`) |
 | Réglages | images de 448 px | lot de 32 images de 448 px, précision mixte (AMP), vignettes gardées en mémoire vive (`cache=ram`) [5] |
 | Durée mesurée | environ 2 min pour trouver les passages d'une commune [6] | 100 époques : 12,6 min (`oleron_c`), 18,7 min (`ign20_c`), 26,2 min (`oleron_seg4`) [7] |
 | Disque | ortho IGN agrandie à 10 cm, le long de la voirie : 0,35 Go pour Marennes-Hiers-Brouage [8], 0,37 Go pour les 8 communes d'Oléron autour des contrôles [9] | jeux d'entraînement régénérés dans `sorties_yolo\` |
