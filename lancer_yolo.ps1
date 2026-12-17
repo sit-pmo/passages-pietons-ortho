@@ -5,7 +5,7 @@
 .DESCRIPTION
     Étapes, dans l'ordre :
       Installer   ajoute ultralytics, onnx et onnxruntime à l'environnement WSL (~/venv-passages)
-      Pologne     télécharge le jeu polonais osm-yolo-crossings (partie YOLO seulement) et le convertit
+      Pologne     télécharge le jeu osm-yolo-crossings (partie YOLO seulement) et le convertit
       Preparer    crée annotation.gpkg depuis les passages OSM, à corriger dans QGIS
       Exporter    découpe les vignettes des zones validées et assemble le jeu d'entraînement
       Entrainer   entraîne YOLO11 et exporte le modèle ONNX pour Deepness
@@ -20,7 +20,7 @@
 .EXAMPLE
     .\lancer_yolo.ps1 -Etape Installer
     .\lancer_yolo.ps1 -Etape Pologne
-    .\lancer_yolo.ps1 -Etape Exporter                        # jeu polonais seul tant qu'aucune zone n'est validée
+    .\lancer_yolo.ps1 -Etape Exporter                        # jeu osm-yolo-crossings seul tant qu'aucune zone n'est validée
     .\lancer_yolo.ps1 -Etape Entrainer -Nom pologne_seul
     .\lancer_yolo.ps1 -Etape Detecter -Modele "sorties_yolo\entrainements\pologne_seul\weights\best.pt" -Centre "359458.3,6559069.6"
     .\lancer_yolo.ps1 -Etape Preparer
@@ -148,8 +148,8 @@ switch ($Etape) {
     "Exporter" {
         $argsPy = "exporter --ortho '$orthoW' --annotation '$annotation' --sortie '$jeu' --pologne '$jeuPl'"
         if (-not (Test-Path (Join-Path $PSScriptRoot "annotation.gpkg"))) {
-            # Pas encore d'annotation : on exporte le jeu polonais seul (fichier d'annotation vide créé à la volée)
-            Write-Host "Pas d'annotation.gpkg : jeu polonais seul." -ForegroundColor Yellow
+            # Pas encore d'annotation : on exporte le jeu osm-yolo-crossings seul (fichier d'annotation vide créé à la volée)
+            Write-Host "Pas d'annotation.gpkg : jeu osm-yolo-crossings seul." -ForegroundColor Yellow
             $argsPy = "exporter --ortho '$orthoW' --annotation '' --sortie '$jeu' --pologne '$jeuPl'"
         }
         if ($Controles) {

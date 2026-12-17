@@ -4,7 +4,7 @@ Chaîne YOLO pour détecter les passages piétons sur l'ortho (10 cm, EPSG:2154)
 
 Étapes (une sous-commande chacune) :
 
-  pologne    Convertit le jeu polonais osm-yolo-crossings (1 142 vignettes aériennes de 224 px,
+  pologne    Convertit le jeu osm-yolo-crossings (1 142 vignettes aériennes de 224 px,
              environ 11 cm/px, 1 363 passages en polygones CVAT) au format YOLO.
              Dépôt : https://github.com/zaczero/osm-yolo-crossings (licence AGPL-3.0).
 
@@ -18,7 +18,7 @@ Chaîne YOLO pour détecter les passages piétons sur l'ortho (10 cm, EPSG:2154)
                - osm_points : les points OSM, pour se repérer.
 
   exporter   Découpe les vignettes (224 px = 22,4 m) dans les zones validées, écrit les étiquettes
-             YOLO, ajoute le jeu polonais (option) et écrit data.yaml.
+             YOLO, ajoute le jeu osm-yolo-crossings (option) et écrit data.yaml.
 
   entrainer  Entraîne un YOLO11 (ultralytics) sur le GPU, puis exporte en ONNX avec les
              métadonnées de Deepness (QGIS).
@@ -35,7 +35,7 @@ Chaîne YOLO pour détecter les passages piétons sur l'ortho (10 cm, EPSG:2154)
   extraits   Diagnostic : petits extraits de l'ortho (GeoTIFF) autour de chaque contour.
 
 Choix d'échelle : les vignettes font 224 px à 10 cm et le modèle travaille en 448 px
-(image agrandie 2 fois, soit 5 cm/px). Le jeu polonais (224 px, ~11 cm/px) est agrandi de
+(image agrandie 2 fois, soit 5 cm/px). Le jeu osm-yolo-crossings (224 px, ~11 cm/px) est agrandi de
 la même façon : les passages ont donc la même taille apparente dans les deux jeux.
 
 Aucune écriture en base. Les fonctions de zone, tuiles et OSM viennent de detect_passages_langsam.py.
@@ -113,7 +113,7 @@ def preparer_dossiers(racine):
 
 
 # ---------------------------------------------------------------------------
-# 1. Jeu polonais
+# 1. Jeu osm-yolo-crossings
 # ---------------------------------------------------------------------------
 def cmd_pologne(args):
     """Convertit les annotations CVAT (polygones) du dépôt osm-yolo-crossings en YOLO."""
@@ -154,7 +154,7 @@ def cmd_pologne(args):
             nb_img += 1
             nb_pass += len(boites)
             nb_neg += 0 if boites else 1
-    print(f"Jeu polonais : {nb_img} vignettes, {nb_pass} passages, {nb_neg} vignettes sans passage")
+    print(f"Jeu osm-yolo-crossings : {nb_img} vignettes, {nb_pass} passages, {nb_neg} vignettes sans passage")
     print(f"Écrit dans {sortie}")
 
 
@@ -209,7 +209,7 @@ def cmd_preparer(args):
 # 3. Export du jeu d'entraînement
 # ---------------------------------------------------------------------------
 def cmd_exporter(args):
-    """Découpe les vignettes des zones validées et écrit le jeu YOLO (avec le jeu polonais en option)."""
+    """Découpe les vignettes des zones validées et écrit le jeu YOLO (avec le jeu osm-yolo-crossings en option)."""
     sortie = Path(args.sortie)
     if sortie.exists():
         shutil.rmtree(sortie)  # dossier régénéré à chaque export (ne rien y ranger à la main)
@@ -220,7 +220,7 @@ def cmd_exporter(args):
         passages = gpd.read_file(args.annotation, layer="passages").to_crs(CRS_L93)
         zones = zones[(zones.valide == 1) & (zones.jeu != "test")].reset_index(drop=True)
     else:
-        # Pas encore d'annotation d'Oléron : jeu polonais seul
+        # Pas encore d'annotation d'Oléron : jeu osm-yolo-crossings seul
         zones = gpd.GeoDataFrame({"valide": []}, geometry=[], crs=CRS_L93)
         passages = gpd.GeoDataFrame(geometry=[], crs=CRS_L93)
     # Détections contrôlées dans QGIS (champ controle) : elles deviennent aussi des exemples.
@@ -234,7 +234,7 @@ def cmd_exporter(args):
         # Segmentation : les étiquettes d'Oléron sont des polygones (rectangles calés sur les bandes,
         # corrigés dans QGIS). On garde ceux dont a_verifier n'est pas 'oui'.
         if not args.polygones:
-            print("ATTENTION : --seg sans --polygones : pas d'exemple positif d'Oléron (jeu polonais + faux seulement).")
+            print("ATTENTION : --seg sans --polygones : pas d'exemple positif d'Oléron (jeu osm-yolo-crossings + faux seulement).")
             polygones = gpd.GeoDataFrame(geometry=[], crs=CRS_L93)
         else:
             morceaux = []
@@ -282,7 +282,7 @@ def cmd_exporter(args):
             zones = gpd.GeoDataFrame(geometry=list(z_ctrl.geometry), crs=CRS_L93)
             passages = polygones
     if zones.empty:
-        print("Aucune zone validée (valide = 1, jeu différent de test) : seul le jeu polonais sera exporté.")
+        print("Aucune zone validée (valide = 1, jeu différent de test) : seul le jeu osm-yolo-crossings sera exporté.")
 
     rng = random.Random(GRAINE)
     pas = int(TAILLE_VIGNETTE * (1 - args.recouvrement))
@@ -334,7 +334,7 @@ def cmd_exporter(args):
     print(f"Oléron : {len(zones)} zones validées, {nb['train']} vignettes train, {nb['val']} val, "
           f"{nb_pass} passages, {nb_neg} vignettes sans passage")
 
-    # Ajout du jeu polonais (déjà converti par la sous-commande pologne)
+    # Ajout du jeu osm-yolo-crossings (déjà converti par la sous-commande pologne)
     if args.pologne:
         pl = Path(args.pologne)
         n_pl = 0
@@ -343,7 +343,7 @@ def cmd_exporter(args):
                 shutil.copy(img, sortie / "images" / jeu / img.name)
                 shutil.copy(pl / "labels" / jeu / f"{img.stem}.txt", sortie / "labels" / jeu / f"{img.stem}.txt")
                 n_pl += 1
-        print(f"Jeu polonais ajouté : {n_pl} vignettes")
+        print(f"Jeu osm-yolo-crossings ajouté : {n_pl} vignettes")
 
     (sortie / "data.yaml").write_text(
         f"path: {sortie.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: passage_pieton\n",
@@ -1083,7 +1083,7 @@ def main():
     p = argparse.ArgumentParser(description="Chaîne YOLO passages piétons")
     sp = p.add_subparsers(dest="etape", required=True)
 
-    a = sp.add_parser("pologne", help="Convertir le jeu polonais osm-yolo-crossings")
+    a = sp.add_parser("pologne", help="Convertir le jeu osm-yolo-crossings")
     a.add_argument("--depot", required=True, help="Dossier du dépôt cloné osm-yolo-crossings")
     a.add_argument("--sortie", required=True, help="Dossier du jeu converti")
     a.add_argument("--part-validation", type=float, default=0.1)
@@ -1101,9 +1101,9 @@ def main():
 
     a = sp.add_parser("exporter", help="Découper les vignettes et écrire le jeu YOLO")
     a.add_argument("--ortho", required=True)
-    a.add_argument("--annotation", default="", help="annotation.gpkg corrigé (vide = jeu polonais seul)")
+    a.add_argument("--annotation", default="", help="annotation.gpkg corrigé (vide = jeu osm-yolo-crossings seul)")
     a.add_argument("--sortie", required=True, help="Dossier du jeu (régénéré)")
-    a.add_argument("--pologne", default=None, help="Dossier du jeu polonais converti (option)")
+    a.add_argument("--pologne", default=None, help="Dossier du jeu osm-yolo-crossings converti (option)")
     a.add_argument("--controles", nargs="+", default=None,
                    help="Un ou plusieurs GeoPackage de détections contrôlées (champ controle : passage / faux / passage découpé)")
     a.add_argument("--recouvrement", type=float, default=0.5)

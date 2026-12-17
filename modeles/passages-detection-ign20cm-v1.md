@@ -17,7 +17,7 @@ Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pou
 
 - Départ : `yolo11s.pt`, 100 époques, images de 448 px, mêmes réglages que `passages-detection-10cm-v1` [1].
   Le modèle progressait encore à la dernière époque [2] : 200 époques gagneraient sans doute un peu.
-- Jeu : jeu polonais [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings)
+- Jeu : jeu [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings)
   + **tous les contrôles d'Oléron** (5 lots, 1 329 `passage`, 490 `faux`, 107 `passage découpé` écartés) [3].
 - Les vignettes sont découpées dans la **BD ORTHO IGN 2024** d'Oléron (agrandie à 10 cm), pas dans l'ortho 10 cm.
   Les deux orthos concordent : décalage médian de 0,1 m mesuré sur 30 contrôles [4].

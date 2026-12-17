@@ -19,7 +19,7 @@ Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pou
 - 100 époques, images de 448 px, lot de 32, graine 42, rotations jusqu'à 180°, retournements [1].
   Les vignettes sont de 224 px à 10 cm, agrandies 2 fois (soit 5 cm par pixel vu par le modèle).
 - Jeu :
-  - jeu polonais [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings) (AGPL-3.0) :
+  - jeu [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings) (AGPL-3.0) :
     1 142 vignettes aériennes d'environ 11 cm, 1 363 passages [2] ;
   - contrôles de Saint-Denis-d'Oléron et de Saint-Georges-d'Oléron sur l'ortho d'Oléron 2026 :
     lots `yolo_20261209_180518` et `comparaison_20261210_114125` de
@@ -32,7 +32,7 @@ Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pou
 
 Comment lire ces chiffres : la **précision** est la part des boîtes trouvées qui sont de vrais passages, le **rappel** la part des vrais passages trouvés, le **mAP** une note globale de 0 à 1 (voir le [Lexique](../README.md#lexique)). Les scores « sur le terrain » sont les plus parlants : ils comptent ce qu'une personne a vérifié à l'œil sur des communes que le modèle n'avait jamais vues.
 
-Validation interne, meilleure époque (98 sur 100), jeu mêlé Pologne et Oléron [4] :
+Validation interne, meilleure époque (98 sur 100), jeu mêlé osm-yolo-crossings et Oléron [4] :
 précision 0,905, rappel 0,872, mAP50 0,935, mAP50-95 0,718.
 
 Sur des communes **non vues** à l'entraînement, toutes les détections contrôlées à l'œil :

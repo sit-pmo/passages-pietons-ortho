@@ -20,9 +20,9 @@ Détections contrôlées : dans `etiquettes\` ; rectangles corrigés : dans `res
 .\lancer_yolo.ps1 -Etape Installer
 ```
 
-## Étape 1 : premier modèle avec le jeu polonais seul (sans rien annoter)
+## Étape 1 : premier modèle avec le jeu osm-yolo-crossings seul (sans rien annoter)
 
-Le jeu polonais (dépôt `zaczero/osm-yolo-crossings`, licence AGPL-3.0) contient 1 142 vignettes
+Le jeu osm-yolo-crossings (dépôt `zaczero/osm-yolo-crossings`, licence AGPL-3.0) contient 1 142 vignettes
 aériennes (~11 cm/px) et 1 363 passages dessinés. On s'en sert pour un premier modèle.
 
 ```powershell
@@ -84,7 +84,7 @@ peut servir directement de jeu d'Oléron : chaque `passage` donne une étiquette
 
 Plusieurs fichiers contrôlés peuvent être donnés ensemble, séparés par des virgules. Une couche de
 comparaison contrôlée (étape Comparer) convient aussi. Exemple, modèle C repartant de zéro avec le jeu
-polonais + Saint-Denis + Saint-Georges :
+osm-yolo-crossings + Saint-Denis + Saint-Georges :
 
 ```powershell
 .\lancer_yolo.ps1 -Etape Exporter -Controles "etiquettes\yolo_20261209_180518.gpkg,etiquettes\comparaison_20261210_114125.gpkg"
@@ -166,10 +166,10 @@ les vrais passages trouvés, les passages ratés et les fausses détections, par
 ## Segmentation (YOLO-seg) : dessiner le passage entier
 
 But : un modèle qui dessine directement le passage, bandes à l'ombre ou usées comprises,
-à la place de SAM. Il apprend sur les polygones du jeu polonais et sur les rectangles d'Oléron
+à la place de SAM. Il apprend sur les polygones du jeu osm-yolo-crossings et sur les rectangles d'Oléron
 corrigés à la main. Les jeux de segmentation sont à part (`jeu_pologne_seg`, `jeu_seg`).
 
-1. Jeu polonais en polygones (une fois) :
+1. Jeu osm-yolo-crossings en polygones (une fois) :
 
 ```powershell
 .\lancer_yolo.ps1 -Etape Pologne -Seg

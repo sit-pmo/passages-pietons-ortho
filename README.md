@@ -57,7 +57,7 @@ La chaîne compare aussi les détections aux passages déjà connus d'[OpenStree
 | `passages-dessin-10cm-v1` | dessiner chaque passage (masque, puis rectangle) | 10 cm, ou IGN agrandie | [modeles/passages-dessin-10cm-v1.md](modeles/passages-dessin-10cm-v1.md) |
 
 Les trois sont des [YOLO11s](https://docs.ultralytics.com/models/yolo11/) d'[Ultralytics](https://github.com/ultralytics/ultralytics),
-pré-entraînés sur le jeu polonais [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings).
+pré-entraînés sur le jeu [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings).
 Les `.onnx` s'utilisent aussi dans QGIS avec l'extension [Deepness](https://plugins.qgis.org/plugins/deepness/).
 
 Correspondance avec les noms de travail, utilisés dans `docs/` et dans les `args.yaml` :

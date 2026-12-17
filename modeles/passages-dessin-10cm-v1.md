@@ -15,7 +15,7 @@
 Cette partie sert à ceux qui veulent comprendre ou refaire l'entraînement. Pour utiliser le modèle, passer directement aux scores.
 
 - Départ : `yolo11s-seg.pt`, 100 époques, images de 448 px [1].
-- Jeu : polygones du jeu polonais [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings)
+- Jeu : polygones du jeu [osm-yolo-crossings](https://github.com/Zaczero/osm-yolo-crossings)
   + rectangles corrigés à la main de La Brée, Saint-Pierre, Saint-Denis et Saint-Georges
   (691 polygones, 463 faux, 1 034 vignettes d'Oléron) [2].
 - **Hypothèse non vérifiée** : les rectangles utilisés sont ceux de ces 4 communes dans

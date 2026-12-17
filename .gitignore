@@ -13,3 +13,4 @@ voirie/
 annotation.gpkg
 *.qgz
 *.qgs
+__pycache__/
